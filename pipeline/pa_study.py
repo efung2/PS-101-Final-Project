@@ -130,12 +130,16 @@ def _cluster_se(X, r, w, groups, k_cov):
     return np.sqrt(np.diag(V))[-k_cov:] if k_cov else np.array([])
 
 
-def fit_models(d, num, den, counties, tau_min_logit):
-    """Fit the three models for one signal on the rows of d. Returns per-model dicts with z and predictions."""
+def fit_models(d, num, den, counties, tau_min_logit, specs=None, labels=None):
+    """Fit the models for one signal on the rows of d. Returns per-model dicts with z and predictions.
+
+    specs: [(name, covariate columns), ...]; default county / + history / + campaign (events)."""
+    specs = specs or (("county", []), ("history", HISTORY), ("campaign", HISTORY + CAMPAIGN))
+    labels = labels or LABELS
     p_obs = (num + 0.5) / (den + 1.0)
     y = logit(p_obs)
     out = {}
-    for name, cols in (("county", []), ("history", HISTORY), ("campaign", HISTORY + CAMPAIGN)):
+    for name, cols in specs:
         X, cols_, scale = _design(d, cols, counties)
         beta, w = _huber(X, y)
         fitted = X @ beta
@@ -163,7 +167,7 @@ def fit_models(d, num, den, counties, tau_min_logit):
             "n_abs_z_ge_4": int((np.abs(z) >= config.Z_FLAG).sum()), "n_abs_z_ge_3": int((np.abs(z) >= EXPLAIN_Z).sum()),
             "n_bh": int(bh.sum()), "n_bh_enull": int(both.sum()),
             "n_bh_enull_high": int((both & (z > 0)).sum()), "n_bh_enull_low": int((both & (z < 0)).sum()),
-            "coef": [{"name": c, "label": LABELS[c], "beta": float(b), "se": float(s_), "z": float(b / s_) if s_ > 0 else None,
+            "coef": [{"name": c, "label": labels[c], "beta": float(b), "se": float(s_), "z": float(b / s_) if s_ > 0 else None,
                       "mean": m, "sd": sd}
                      for c, b, s_, (m, sd) in zip(cols_, beta[-k:] if k else [], se, scale)],
         }

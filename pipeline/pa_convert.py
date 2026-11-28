@@ -8,6 +8,7 @@ Inputs (free downloads from the Department of State "Election Data" page, see RE
 Outputs (all in the same folder as the inputs unless --out is given):
     pa-2024-president.csv   MEDSL-style long file for President, with a registered_voters column
     pa-2024-senate.csv      the same for U.S. Senate (used as the cross-race companion)
+    pa-2024-house.csv       the same for the 17 U.S. House races (one district per precinct)
     pa-2024-precincts.csv   one row per precinct: votes, registration, census voting-district id
     pa-2024-build-report.json  what was merged, dropped and how totals compare with the official ones
 
@@ -16,6 +17,11 @@ each piece separately, but reports the votes for a statewide office under ONE pi
 registered voters under each piece. Left alone, one piece shows more votes than voters and the
 other shows voters and no votes. Pieces are recognised by their name suffix ("(USC 12)",
 "School District 1", ...) and merged back into one precinct. Nothing else is altered.
+
+House races. Each piece of a precinct split by a congressional line reports the House votes of its
+own district. In the House file such a precinct is therefore kept as one row per district, named
+"<precinct> (USC n)". Registered voters are left blank for these rows (the state assigns them to
+the pieces inconsistently), so they are not compared on turnout; there are about 20.
 """
 import argparse
 import csv
@@ -60,9 +66,14 @@ def base_name(name):
     return re.sub(r"\s+", " ", SPLIT_SUFFIX.sub("", name)).strip()
 
 
-def read_returns(path):
+def read_returns(path, house=None):
+    """house: optional dict, filled with House votes {key: (district, Counter(party: votes))} and
+    House candidates {(district, party): name}."""
     info, votes = {}, defaultdict(Counter)
     cands = defaultdict(Counter)
+    if house is not None:
+        house.setdefault("votes", {})
+        house.setdefault("cands", Counter())
     with open(path, encoding="latin-1", newline="") as f:
         for r in csv.reader(f):
             if len(r) < 31:
@@ -74,6 +85,15 @@ def read_returns(path):
             if r[E_OFFICE] in OFFICES:
                 votes[key][(r[E_OFFICE], r[E_PARTY])] += int(r[E_VOTES] or 0)
                 cands[r[E_OFFICE]][(r[E_PARTY], (r[E_FIRST].strip() + " " + r[E_LAST].strip()).strip())] += int(r[E_VOTES] or 0)
+            elif r[E_OFFICE] == "USC" and house is not None:
+                dist = int(r[E_DIST])
+                old = house["votes"].get(key)
+                if old is not None and old[0] != dist:
+                    raise SystemExit(f"precinct {key} reports two House districts ({old[0]}, {dist})")
+                if old is None:
+                    old = house["votes"][key] = (dist, Counter())
+                old[1][r[E_PARTY]] += int(r[E_VOTES] or 0)
+                house["cands"][(dist, r[E_PARTY], (r[E_FIRST].strip() + " " + r[E_LAST].strip()).strip())] += int(r[E_VOTES] or 0)
     return info, votes, cands
 
 
@@ -164,6 +184,50 @@ def write_medsl(units, cands, office, path):
                             u["reg_total"] if u["has_registration"] else ""])
 
 
+def house_units(units, house):
+    """One row per precinct and House district (see module notes)."""
+    out = []
+    for u in units:
+        by = defaultdict(list)
+        for code in u["piece_codes"].split():
+            k = (u["county_code"], int(code))
+            if k in house["votes"]:
+                by[house["votes"][k][0]].append(k)
+        for dist, keys in sorted(by.items()):
+            v = Counter()
+            for k in keys:
+                v.update(house["votes"][k][1])
+            split = len(by) > 1
+            out.append({"unit": u, "district": dist, "votes": v,
+                        "label": u["label"] + (f" (USC {dist})" if split else ""),
+                        "registered": "" if split or not u["has_registration"] else u["reg_total"]})
+    return out
+
+
+def write_house(hunits, house, path):
+    names = {}
+    for (dist, party, name), _ in house["cands"].most_common():
+        names.setdefault((dist, party), name)
+    cols = ["precinct", "office", "party_detailed", "party_simplified", "mode", "votes", "county_name", "county_fips",
+            "jurisdiction_name", "jurisdiction_fips", "candidate", "district", "dataverse", "year", "stage",
+            "state", "special", "writein", "state_po", "registered_voters"]
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(cols)
+        for h in hunits:
+            u = h["unit"]
+            cf = "42" + u["fips"]
+            for (dist, party), name in sorted(names.items()):
+                if dist != h["district"]:
+                    continue
+                simple, detail = PARTY.get(party, ("OTHER", party))
+                w.writerow([h["label"], "US HOUSE", detail, simple, "TOTAL", h["votes"].get(party, 0),
+                            COUNTY[u["county_code"]].upper(), cf, COUNTY[u["county_code"]].upper(), cf,
+                            name.upper(), f"{dist:03d}", "HOUSE", 2024, "GEN", "PENNSYLVANIA", "FALSE", "FALSE", "PA",
+                            h["registered"]])
+    return names
+
+
 def main(argv=None):
     here = Path(__file__).resolve().parent.parent / "raw" / "pa-2024"
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -177,7 +241,8 @@ def main(argv=None):
     out = Path(a.out) if a.out else Path(a.returns).parent
     out.mkdir(parents=True, exist_ok=True)
 
-    info, votes, cands = read_returns(a.returns)
+    house = {}
+    info, votes, cands = read_returns(a.returns, house=house)
     reg = read_registration(a.registration)
     if not cands["USP"]:
         raise SystemExit("No presidential rows (office code USP) found: is this the General Election returns file?")
@@ -185,6 +250,8 @@ def main(argv=None):
 
     write_medsl(units, cands, "USP", out / "pa-2024-president.csv")
     write_medsl(units, cands, "USS", out / "pa-2024-senate.csv")
+    hunits = house_units(units, house)
+    hnames = write_house(hunits, house, out / "pa-2024-house.csv")
 
     cols = ["unit_id", "county", "precinct", "county_fips", "geoid20", "mcd_code", "cong_district", "pieces", "piece_codes",
             "registered", "registered_dem", "registered_rep",
@@ -222,6 +289,11 @@ def main(argv=None):
         "senate": {"mccormick": tot[("USS", "REP")], "casey": tot[("USS", "DEM")],
                    "all_candidates": sum(n for (o, _), n in tot.items() if o == "USS")},
         "official": {"trump": OFFICIAL["USP"]["REP"], "harris": OFFICIAL["USP"]["DEM"]},
+        "house": {"rows": len(hunits), "split_by_district": sum(1 for h in hunits if h["label"] != h["unit"]["label"]),
+                  "districts": len({h["district"] for h in hunits}),
+                  "candidates": [{"district": d, "party": p, "name": n,
+                                  "votes": int(sum(h["votes"].get(p, 0) for h in hunits if h["district"] == d))}
+                                 for (d, p), n in sorted(hnames.items())]},
         "mebane_2025": MEBANE,
         "candidates": {o: [{"party": p, "name": n, "votes": v} for (p, n), v in c.most_common()] for o, c in cands.items()},
         "merged": merged,
@@ -234,7 +306,10 @@ def main(argv=None):
     print(f"Harris : {report['president']['harris']:,}   (official {OFFICIAL['USP']['DEM']:,})")
     print(f"zero-vote units {report['units_zero_president_votes']}, more votes than registered "
           f"{report['units_more_votes_than_registered']}")
-    print(f"wrote {out / 'pa-2024-president.csv'}, pa-2024-senate.csv, pa-2024-precincts.csv, pa-2024-build-report.json")
+    print(f"House: {len(hunits):,} precinct-district rows in {report['house']['districts']} districts "
+          f"({report['house']['split_by_district']} rows from precincts split by a district line)")
+    print(f"wrote {out / 'pa-2024-president.csv'}, pa-2024-senate.csv, pa-2024-house.csv, pa-2024-precincts.csv, "
+          f"pa-2024-build-report.json")
     return 0
 
 

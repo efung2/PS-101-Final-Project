@@ -117,9 +117,13 @@ python3 pipeline/run_eforensics.py --parts census real sim --resume
 Step 3 also needs the Senate 2020 tab (`senate-2020`) to exist, for the real-count comparison.
 `--resume` reuses finished states from `raw/eforensics-cache/` if a run is interrupted.
 
-### Cross-check with the original R package (optional)
+### Cross-check with the original R package (optional, NOT run for this project)
 
-The website uses a Python re-implementation of eforensics. To check it against the authors' R/JAGS code:
+The website uses a Python re-implementation of eforensics. **We did not run the authors' R package**,
+so no eforensics figure computed on the site comes from Mebane's own software, and our numbers are
+not the same statistics as his published analyses. The site says this on the eforensics and
+PA 2024 study pages. The R script below is kept for anyone who wants to do the cross-check.
+To check the re-implementation against the authors' R/JAGS code:
 
 1. Install R for macOS from https://cran.r-project.org/bin/macosx/ (pick the Apple-silicon or Intel build to match your Mac).
 2. Install JAGS: `brew install jags` (if you use Homebrew), or the JAGS `.pkg` from https://sourceforge.net/projects/mcmc-jags/.
@@ -133,10 +137,11 @@ The website uses a Python re-implementation of eforensics. To check it against t
 
 The R package's argument conventions can differ between versions; lines that may need adjusting are marked `# <- check` in the script.
 
-## 6. Pennsylvania 2024 (the "PA 2024" tab and the "PA 2024 study" page)
+## 6. Pennsylvania 2024 (the "PA 2024" and "PA 2024 House" tabs and the "PA 2024 study" page)
 
-Tests the project hypothesis on the 2024 presidential election in Pennsylvania: turnout check,
-precinct history, campaign activity, and a comparison with Mebane's published eforensics analysis.
+Tests the project hypothesis on the 2024 presidential and U.S. House elections in Pennsylvania:
+turnout check, precinct history, campaign activity and spending, simulated elections with known
+truth, and a comparison with Mebane's published eforensics analysis.
 
 Files, all free, kept in `raw/pa-2024/` under exactly these names:
 
@@ -148,6 +153,7 @@ Files, all free, kept in `raw/pa-2024/` under exactly these names:
 | `pa_vtd_2020.zip` | Census 2020 voting districts, Pennsylvania (`tl_2020_42_vtd20.zip`) | U.S. Census Bureau TIGER/Line |
 | `oppexp24.zip`, `oppexp_header_file.csv` | FEC operating expenditures 2023-24 and column names | [FEC bulk data](https://www.fec.gov/data/browse-data/?tab=bulk-data) |
 | `cm24.zip` | FEC committee master file 2023-24 | same page |
+| `weball24.txt` | FEC candidate summary 2023-24 (unzipped `weball24.zip`) | same page |
 
 It also uses `raw/census-vest-2020/pa_2020_vtd.csv` (the ALARM file from section 5).
 
@@ -172,13 +178,27 @@ python3 pipeline/run_pipeline.py \
 # 4. optional: our eforensics re-implementation, five specifications (about 20 minutes; cached)
 python3 pipeline/pa_eforensics.py
 
-# 5. the "PA 2024 study" page
+# 5. the "PA 2024 House" tab: all 17 House races, with President as the cross-race companion
+python3 pipeline/run_pipeline.py \
+  --input raw/pa-2024/pa-2024-house.csv \
+  --companion raw/pa-2024/pa-2024-president.csv \
+  --dataset-id pa-2024-house \
+  --label "Pennsylvania 2024 - U.S. House (with turnout)" \
+  --short-label "PA 2024 House"
+
+# 6. the "PA 2024 study" page: President, House spending, and simulated elections
 python3 pipeline/pa_study.py
+python3 pipeline/pa_house.py
+python3 pipeline/pa_sim.py          # about 40 minutes (8 eforensics fits, cached in raw/pa-2024/sim-cache/)
+                                    # add --skip-eforensics for a 10-second run of our checks only
 ```
+
+New tabs must be registered once: `python3 pipeline/register_dataset.py docs/data/pa-2024-house --short-label "PA 2024 House"`.
 
 Each step prints what it did; steps 1 and 2 also write a report (`pa-2024-build-report.json`,
 `pa-2024-features-report.json`) and the list of campaign venues (`pa-2024-events.csv`) to `raw/pa-2024/`.
-Step 5 works without step 4 (the eforensics re-run table is then left out).
+`pa_study.py` works without step 4 (the eforensics re-run table is then left out); the page also
+works without `house.json` or `sim.json` (those sections are then left out).
 
 What the study page reports and why:
 
@@ -193,11 +213,26 @@ What the study page reports and why:
   located from these files.
 - **"Votes above expectation"** = votes for the statewide leader above what the model expects, summed
   over the precincts that remain. This is the closest analogue in our approach to eforensics' "fraudulent votes".
+- **House races and spending** (`pa_house.py`): FEC total disbursements of each nominee's campaign. Spending
+  is district-wide, so it is compared across the 16 contested districts (how far each House candidate ran
+  from the same party's presidential candidate) and added as a precinct covariate for the rule-out check.
+- **Simulated elections** (`pa_sim.py`): clean elections drawn around each real precinct's history-model
+  expectation, with campaign effects of 0, 5 and 10 points near event venues, and one election with 180
+  precincts of planted fraud (ballot stuffing, vote switching, discarding ballots; 5, 10 and 20%). Each is
+  checked by our pipeline, our pipeline plus the study's rule-outs, and eforensics with and without
+  campaign covariates.
+
+### Slideshow
+
+`docs/slides.html` is a plain-language slideshow linked from the site's menu ("Slides"). Its PDF,
+`docs/slides/precinct-review-slides.pdf`, is made from the page with the browser's print-to-PDF; to
+remake it after editing the slides: `python3 pipeline/make_slides_pdf.py` (needs Playwright:
+`pip install playwright && python3 -m playwright install chromium`).
 
 ## Data sources and citations
 
 - Pennsylvania Department of State. 2024 General Election, Election Returns Precinct Data (extracted January 2025) and Voter Registration Precinct Data (extracted December 23, 2024). https://www.pa.gov/agencies/dos/resources/voting-and-elections-resources/voting-and-election-statistics/election-data.html
-- Federal Election Commission. Bulk data, 2023-2024 election cycle: Operating Expenditures (`oppexp24`) and Committee Master (`cm24`). https://www.fec.gov/data/browse-data/?tab=bulk-data
+- Federal Election Commission. Bulk data, 2023-2024 election cycle: Operating Expenditures (`oppexp24`), Committee Master (`cm24`) and Candidate Summary (`weball24`). https://www.fec.gov/data/browse-data/?tab=bulk-data
 - U.S. Census Bureau. 2020 TIGER/Line Shapefiles: Voting Districts, Pennsylvania (`tl_2020_42_vtd20`).
 - Mebane, Walter R., Jr. 2025. "eforensics Analysis of the 2024 President Election in Pennsylvania." Version of June 2, 2025. University of Michigan. (Precinct data in that paper: Lilli McGregor, Election Truth Alliance.)
 - ZIP-code locations: the open-source `zipcodes` Python package.
@@ -216,4 +251,6 @@ What the study page reports and why:
 - Precinct names must match across the two files for the cross-race check; the site reports the match rate. Precincts split between districts are skipped.
 - The turnout check runs only where registration counts are supplied (PA 2024). MEDSL files have none. Spatial-neighbour checks are not included.
 - PA 2024 campaign activity covers rented event venues only; precinct history comes from 2020 voting districts, so precincts redrawn since 2020 have none.
-- The eforensics comparison uses a Python re-implementation and census voting-age population as "eligible voters" (includes non-citizens). See the eforensics tab for its caveats.
+- The eforensics comparison uses a Python re-implementation and census voting-age population as "eligible voters" (includes non-citizens). The authors' R package was not run, so these are not the same statistics as Mebane's; for Pennsylvania the site compares with his published figures. See the eforensics tab for its caveats.
+- FEC spending is known per district, not per precinct, so it cannot explain a single precinct that stands out from its own district.
+- Simulated elections follow our own assumptions about how clean elections, campaigns and fraud look.

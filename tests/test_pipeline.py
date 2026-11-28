@@ -235,9 +235,10 @@ def test_pa_convert_merges_split_precincts():
     """A precinct split by a district line: votes sit under one piece, registration under both."""
     import pa_convert
 
-    def ret(county, prec, office, party, last, votes, name):
+    def ret(county, prec, office, party, last, votes, name, dist=""):
         r = [""] * 37
         r[0], r[1], r[2], r[3], r[8], r[9], r[11], r[12], r[15] = "2024", "G", county, prec, office, party, last, "X", votes
+        r[5] = dist
         r[21], r[22], r[28], r[29], r[30] = "4", name, "5", "001", str(prec).zfill(4)
         return r
 
@@ -253,6 +254,9 @@ def test_pa_convert_merges_split_precincts():
             for office in ("USP", "USS"):
                 rows += [ret(1, prec, office, "DEM", "HARRIS" if office == "USP" else "CASEY", d, name),
                          ret(1, prec, office, "REP", "TRUMP" if office == "USP" else "MCCORMICK", r_, name)]
+            dist = 9 if prec == 21 else 4
+            rows += [ret(1, prec, "USC", "DEM", f"DEM{dist}", 40 + prec, name, dist),
+                     ret(1, prec, "USC", "REP", f"REP{dist}", 30 + prec, name, dist)]
         pd.DataFrame(rows).to_csv(tmp / "ret.txt", header=False, index=False)
         pd.DataFrame([reg(0, 99999, 0, 0), reg(1, 10, 200, 250), reg(1, 20, 150, 150), reg(1, 21, 200, 200),
                       reg(1, 30, 80, 90)]).to_csv(tmp / "reg.txt", header=False, index=False)
@@ -265,6 +269,12 @@ def test_pa_convert_merges_split_precincts():
         assert u["registered"].sum() == 1320 and rep["units_more_votes_than_registered"] == 0
         m = pd.read_csv(tmp / "pa-2024-president.csv")
         assert m["votes"].sum() == 960 and set(m["registered_voters"]) == {450, 700, 170}
+        # House: the precinct split by a district line becomes one row per district, without registration
+        h = pd.read_csv(tmp / "pa-2024-house.csv")
+        assert set(h["precinct"]) == {"ALPHA", "BETA P 1 (USC 4)", "BETA P 1 (USC 9)", "GAMMA"}
+        b9 = h[h["precinct"] == "BETA P 1 (USC 9)"]
+        assert set(b9["district"]) == {9} and b9["votes"].sum() == 61 + 51 and b9["registered_voters"].isna().all()
+        assert set(h.loc[h["precinct"] == "ALPHA", "registered_voters"]) == {450} and rep["house"]["split_by_district"] == 2
 
 
 def test_turnout_signal():
