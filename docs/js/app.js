@@ -83,9 +83,9 @@
       const b = e.target.closest(".tab");
       if (!b) return;
       setDataset(b.dataset.id).then(() => {
-        const v = (location.hash.replace(/^#\/?/, "") || "overview").split("/")[0];
-        location.hash = "#/" + (v === "explore" ? "explore" : v);
-        route();
+        const v = (location.hash.replace(/^#\/?/, "") || "start").split("/")[0];
+        const next = v === "explore" || v === "reliability" ? "#/" + v : "#/results";
+        if (location.hash === next) route(); else location.hash = next;
       });
     };
   }
@@ -108,10 +108,14 @@
   /* ---------------------------------------------------------------- router */
   async function route(keep) {
     hideTip();
-    const parts = (location.hash.replace(/^#\/?/, "") || "overview").split("/");
-    const view = parts[0];
-    document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === view));
+    const parts = (location.hash.replace(/^#\/?/, "") || "start").split("/");
+    const view = parts[0] === "overview" ? "results" : parts[0];
+    const RES = view === "results" || view === "explore" || view === "reliability";
+    const navKey = RES ? "results" : ["pa2024", "eforensics", "method"].includes(view) ? view : "start";
+    document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === navKey));
+    $("#tabsrow").hidden = !RES;
     try {
+      if (parts[0] === "race" && parts[1]) { await setDataset(parts[1]); history.replaceState(null, "", "#/results"); return route(keep); }
       if (!S.summary) await setDataset(S.datasets[0].id);
       if (view === "explore") {
         const st = parts[1] && S.summary.states.some((s) => s.code === parts[1]) ? parts[1]
@@ -122,14 +126,154 @@
           : (keys.find((k) => S.stateData.contests[k].rows) || keys[0]);
         renderExplore(parts[3] ? decodeURIComponent(parts[3]) : null);
       } else if (view === "eforensics") await renderEforensics();
-      else if (view === "pa2024") await renderPA2024();
+      else if (view === "pa2024") await renderPA2024(parts[1]);
       else if (view === "reliability") renderReliability();
-      else if (view === "method") renderMethod();
-      else renderOverview();
+      else if (view === "method") { renderMethod(); if (parts[1] === "sources") { const el = $("#sources"); if (el) { el.scrollIntoView(); keep = true; } } }
+      else if (view === "results") renderOverview();
+      else await renderStart();
     } catch (e) {
       app.innerHTML = '<div class="panel"><h2>Could not load this page</h2><p class="muted">' + esc(e.message) + "</p></div>";
     }
     if (keep !== true) scrollTo(0, 0);
+  }
+
+  /* ---------------------------------------------------------------- page furniture */
+  const TAG = {
+    data: ["Data only", "Numbers and graphs straight from official files. No model, no judgement about anomalies."],
+    ours: ["Our checks", "Our model: each precinct is compared with comparable precincts and must survive several checks before it is listed."],
+    ef: ["eforensics", "Walter Mebane's fraud model: his published numbers, or our Python re-implementation of it."],
+    sim: ["Simulated fraud", "Elections we generated ourselves, with fraud planted on purpose, to measure false alarms and catches."],
+  };
+  function tags() {
+    return '<div class="tags">' + Array.from(arguments).map((k) => '<span class="tag t-' + k + '" title="' + esc(TAG[k][1]) + '">' + esc(TAG[k][0]) + "</span>").join("") + "</div>";
+  }
+  function subnav(items, cur, base, label) {
+    return '<nav class="subnav" aria-label="' + esc(label) + '">' + items.map(([k, l]) => '<a href="' + base + (k === "results" ? "" : k) + '"' + (k === cur ? ' class="on" aria-current="page"' : "") + ">" + esc(l) + "</a>").join("") + "</nav>";
+  }
+  function pager(items, cur, base) {
+    const i = items.findIndex(([k]) => k === cur), prev = items[i - 1], next = items[i + 1];
+    return '<div class="pager">' + (prev ? '<a href="' + base + prev[0] + '">← ' + esc(prev[1]) + "</a>" : "<span></span>") +
+      (next ? '<a href="' + base + next[0] + '">' + esc(next[1]) + " →</a>" : "<span></span>") + "</div>";
+  }
+
+  const RACE = {
+    "pa-2024": { what: "Pennsylvania's 2024 presidential race (Harris vs Trump), rebuilt from the state's own precinct files, with registered voters so turnout can be checked and the U.S. Senate race as the second race on the ballot.", t: ["ours", "sim"],
+      more: 'The <a href="#/pa2024">Pennsylvania 2024</a> tab adds precinct history, campaign activity, eforensics and head-to-head simulations for this race.' },
+    "pa-2024-house": { what: "Pennsylvania's 17 U.S. House races in 2024, from the same state files, with the presidential race as the second race on the ballot.", t: ["ours", "sim"],
+      more: 'Campaign spending for these races is on <a href="#/pa2024/house">Pennsylvania 2024 → House &amp; spending</a>.' },
+    "house-2018": { what: "Every 2018 U.S. House race with one Democrat and one Republican, from MIT Election Lab precinct returns.", t: ["ours", "sim"] },
+    "senate-2018": { what: "The 2018 U.S. Senate races, from MIT Election Lab precinct returns, with the 2018 House race as the second race on the ballot.", t: ["ours", "sim"] },
+    "senate-2020": { what: "The 2020 U.S. Senate races, from MIT Election Lab precinct returns.", t: ["ours", "sim"] },
+    "senate-2020-vtd": { what: "The 2020 U.S. Senate races on Census voting districts (ALARM Project and VEST), the same units eforensics was run on.", t: ["ours", "sim"],
+      more: 'The two methods are compared on <a href="#/eforensics">eforensics 2020</a>.' },
+  };
+  function resultsHead(cur) {
+    const d = S.ds, info = RACE[d.id] || { what: d.label, t: ["ours"] };
+    return subnav([["results", "Summary"], ["explore", "Explore precincts"], ["reliability", "Reliability"]], cur, "#/", "Results views") +
+      '<div class="racenote">' + tags.apply(null, info.t) + "<p><b>" + esc(d.short) + ":</b> " + esc(info.what) + " " + fmt(d.precincts) + " precincts" + (d.states > 1 ? " in " + fmt(d.states) + " states" : "") + "." + (info.more ? " " + info.more : "") + "</p></div>";
+  }
+
+  /* ---------------------------------------------------------------- start here */
+  async function renderStart() {
+    let D = null, SM = null;
+    try { D = await getJSON("data/pa-2024-study/study.json"); } catch (e) { D = null; }
+    try { SM = await getJSON("data/pa-2024-study/sim.json"); } catch (e) { SM = null; }
+    const ck = (on, k) => (on ? '<td class="mk"><span class="tick t-' + k + '" role="img" aria-label="' + esc(TAG[k][0]) + '">✓</span></td>' : '<td class="mk"><span class="sr">–</span></td>');
+    const row = (href, name, what, t) => "<tr><td><a href=\"" + href + "\">" + name + "</a></td><td class='wrap-ok'>" + what + "</td>" + ["data", "ours", "ef", "sim"].map((k) => ck(t.includes(k), k)).join("") + "</tr>";
+    const grp = (label) => '<tr class="grp"><td colspan="6">' + label + "</td></tr>";
+
+    let h = "<h1>Can we flag election anomalies without crying fraud?</h1>" +
+      "<p class='lead'>This site looks for unusual precincts in U.S. election results and asks how many of them have ordinary explanations. Its main case is Pennsylvania's 2024 presidential election, where Walter Mebane's <i>eforensics</i> model estimated more than 200,000 \"fraudulent\" votes. We test whether legitimate campaign activity and each precinct's own history explain those patterns instead.</p>";
+
+    h += '<div class="grid2"><div class="panel"><h2>Research question</h2><p class="q">How does legitimate campaign activity affect predictions of voter fraud?</p>' +
+      '<div class="hyp"><span class="hb">H1</span><div><b>Campaign activity explains some "fraud".</b> If proxies for campaigning are in the model, some "fraudulent votes" turn out to be legitimate, so predicted fraud is lower than in eforensics. In symbols: D = F + C + ε (deviation = fraud + campaigning + noise).</div></div>' +
+      '<div class="hyp"><span class="hb">H2</span><div><b>Fraud stays hard to prove from vote counts.</b> Even a better model can only point to places worth checking; small fraud in one precinct will remain hard to identify.</div></div></div>';
+    if (D) {
+      const st = {}; D.ours.stages.forEach((s) => (st[s.key] = s));
+      const M = D.mebane, c0 = SM && SM.scenarios ? SM.scenarios.find((s) => s.planted === 0 && s.eforensics) : null;
+      h += '<div class="panel"><h2>What we found</h2><div class="kv one">' +
+        "<div><div class='k'>eforensics, as published (Mebane 2025)</div><div class='v hot'>" + fmt(Math.round(M.table3.fraud_votes)) + "–" + fmt(Math.round(M.table2.fraud_votes)) + "</div><div class='n'>\"fraudulent\" votes in Pennsylvania 2024</div></div>" +
+        "<div><div class='k'>Our checks, with precinct history and campaigns</div><div class='v'>" + fmt(Math.round(st.campaign.votes_above)) + "</div><div class='n'>votes for the leader above expectation, in " + fmt(st.campaign.precincts) + " precincts</div></div>" +
+        (c0 ? "<div><div class='k'>Simulated election with no fraud at all</div><div class='v'>" + fmt(c0.eforensics.flag) + " <span class='vs2'>vs</span> " + fmt(c0.ours.flag) + "</div><div class='n'>precincts flagged by eforensics vs by our checks (all false alarms)</div></div>" : "") +
+        "</div><p class='small' style='margin-top:10px'><b>H1:</b> supported, but precinct history, not campaign activity, did the explaining. <b>H2:</b> supported: neither method reliably caught small planted fraud. Details on <a href=\"#/pa2024\">Pennsylvania 2024</a>.</p></div>";
+    }
+    h += "</div>";
+
+    h += '<div class="panel"><h2>How to use this site</h2><ol class="howto">' +
+      '<li><b>Start with <a href="#/pa2024">Pennsylvania 2024</a>.</b> Its Summary has the main result. The other sections, in order, cover campaigns and turnout (including the 2020 → 2024 graphs), House races and spending, simulated fraud, the eforensics re-run, and the precinct list with data notes. Use the buttons under the title, or the arrows at the bottom of each section.</li>' +
+      '<li><b>Browse any race in <a href="#/results">Results by race</a>.</b> Pick a race in the row of buttons that appears under the menu. <i>Summary</i> shows how many precincts were screened and how many survived every check; click a row to open that precinct. <i>Explore precincts</i> plots every precinct against its peers. <i>Reliability</i> shows how the checks did on simulated elections.</li>' +
+      '<li><b>See the two methods side by side in <a href="#/eforensics">eforensics 2020</a>:</b> both run on the same 73,678 census districts in 30 states, plus a simulation with known truth.</li>' +
+      '<li><b>Check how anything was done in <a href="#/method">Method &amp; sources</a>,</b> which also lists every data source.</li>' +
+      '<li><b>Short on time?</b> The <a href="slides.html">Slides</a> summarise the project in plain language.</li></ol>' +
+      "<p class='small'>Hover over (or tap) dots and bars for details. The Theme button switches between light and dark.</p></div>";
+
+    h += '<div class="panel"><h2>What each page is based on</h2><p class="small">Every page and race is one or more of four kinds of evidence. The same labels appear at the top of each section.</p>' +
+      '<div class="tagdefs">' +
+      '<div><span class="tag t-data">Data only</span><p>Numbers and graphs straight from official files, such as the 2020 → 2024 campaign graphs and the House spending table. No model and no judgement about anomalies.</p></div>' +
+      '<div><span class="tag t-ours">Our checks</span><p>The model we designed. Each precinct is compared with comparable precincts in its county. Anything unusual must survive multiple-testing control, the real spread of precincts, a cluster check and the other race on the ballot. In the Pennsylvania study it must also not be explained by its own history or nearby campaigning.</p></div>' +
+      '<div><span class="tag t-ef">eforensics</span><p>Walter Mebane\'s fraud model, in two forms: <b>his published numbers</b> (Pennsylvania 2024 Summary) and <b>our Python re-implementation</b> (eforensics 2020, the Pennsylvania re-run and simulations). We did not run his R package, so our eforensics numbers are not the same statistics as his.</p></div>' +
+      '<div><span class="tag t-sim">Simulated fraud</span><p>Elections we generated, where we know the truth. <b>Reliability</b> (every race) shifts single precincts by 5–30 points to test our checks. <b>Head-to-head</b> tests run both methods on the same fake elections: 180 planted frauds of three kinds in Pennsylvania, and planted fraud on Georgia\'s census districts.</p></div></div>' +
+      '<div class="tw"><table class="guide"><tr><th>Where</th><th>What it answers</th><th class="mk">Data only</th><th class="mk">Our checks</th><th class="mk">eforensics</th><th class="mk">Simulated fraud</th></tr>' +
+      grp('<a href="#/results">Results by race</a> <span class="small">(pick a race in the row of buttons; each has Summary, Explore and Reliability views)</span>') +
+      S.datasets.map((d) => { const info = RACE[d.id] || { what: d.label, t: ["ours"] }; return row("#/race/" + encodeURIComponent(d.id), esc(d.short), esc(info.what), info.t); }).join("") +
+      grp('<a href="#/pa2024">Pennsylvania 2024</a> <span class="small">(the main study)</span>') +
+      row("#/pa2024/summary", "Summary", "How many votes eforensics calls into question, as published, against what survives our checks.", ["ours", "ef"]) +
+      row("#/pa2024/campaigns", "Campaigns &amp; turnout", "Where the campaigns held events, how 2024 votes and the 2020 → 2024 change line up with them, and what campaign activity adds to our models.", ["data", "ours"]) +
+      row("#/pa2024/house", "House &amp; spending", "Whether campaign spending explains unusual precincts in the 17 House races.", ["data", "ours"]) +
+      row("#/pa2024/sims", "Simulated fraud", "Clean and fraudulent elections built on Pennsylvania's real precincts, run through both methods.", ["ours", "ef", "sim"]) +
+      row("#/pa2024/eforensics", "eforensics re-run", "Our version of eforensics on the rebuilt data, with and without legitimate explanations.", ["ef"]) +
+      row("#/pa2024/data", "Precincts &amp; data", "The precincts that survived our standard checks, and how the data were built.", ["data", "ours"]) +
+      grp("Other pages") +
+      row("#/eforensics", "eforensics 2020", "eforensics and our checks on the same 2020 Senate census districts, plus a simulation with known truth.", ["ours", "ef", "sim"]) +
+      '<tr><td><a href="#/method">Method &amp; sources</a></td><td class="wrap-ok">How our checks work, step by step, and full data citations.</td><td colspan="4" class="small">Reference</td></tr>' +
+      "</table></div></div>";
+
+    h += '<div class="panel"><h2>Words used on this site</h2><dl class="gloss">' +
+      "<dt>Precinct</dt><dd>The smallest area for which votes are reported. Some datasets use Census voting districts, which closely follow precincts.</dd>" +
+      "<dt>Peers</dt><dd>Comparable precincts: same race and county (or district), so each precinct is judged against its neighbours, not the whole state.</dd>" +
+      "<dt>z-score</dt><dd>How many standard deviations a precinct sits from its peers. Beyond about 4 is very unusual by chance alone.</dd>" +
+      "<dt>Screened</dt><dd>Flagged as unusual by the first test, before any cross-check.</dd>" +
+      "<dt>Remains for review</dt><dd>Survived every check. A lead for checking official records, not a finding of fraud.</dd>" +
+      "<dt>Turnout</dt><dd>Votes cast ÷ registered voters (or ÷ voting-age population where registration is not available).</dd>" +
+      "<dt>Campaign exposure</dt><dd>For each precinct, a weighted count of nearby campaign-event venues from FEC spending records; a venue next door counts about 1, one 15 km away about 0.37.</dd>" +
+      "<dt>\"Fraudulent\" votes</dt><dd>eforensics' own term for votes its model attributes to a fraud class. Mebane himself says many may reflect ordinary voter behaviour.</dd>" +
+      "<dt>False alarm</dt><dd>A precinct flagged in a simulated election where we know no fraud happened.</dd></dl></div>";
+
+    h += '<div class="callout"><b>Unusual is not the same as fraudulent.</b> Every flag on this site is a prompt to check official records. Neither our checks nor eforensics can show that anything improper happened; canvasses, audits and recounts are how results are verified.</div>';
+    app.innerHTML = h;
+  }
+
+  /* ---------------------------------------------------------------- campaign exposure fifths */
+  function drawFifths() {
+    const el = $("#fifths"), CP = PA.camp; if (!el || !CP) return;
+    const key = PA.fk === "within" ? "within" : "all", rows = CP.fifths[key];
+    const SER = [["all", "Turnout", "--ink2"], ["dem", key === "within" ? "Democratic vote vs 2020" : "Harris 2024 vs Biden 2020", "--s1"], ["rep", "Trump 2024 vs 2020", "--flag"]];
+    $("#fiflegend").innerHTML = SER.map(([k, l, c]) => '<span><i class="sq" style="background:var(' + c + ')"></i>' + esc(l) + "</span>").join("");
+    const lim = Math.ceil(Math.max(...["all", "within"].flatMap((g) => CP.fifths[g].flatMap((r) => SER.map(([k]) => Math.abs(r[k]))))) * 2) / 2 + 0.5;
+    const { w } = size(el), h = 300, pad = { l: 44, r: 10, t: 12, b: 48 };
+    const Y = (v) => pad.t + ((lim - v) / (2 * lim)) * (h - pad.t - pad.b);
+    const gw = (w - pad.l - pad.r) / 5, bw = Math.min(26, (gw - 14) / 3);
+    let g = "";
+    for (let v = -lim; v <= lim + 1e-9; v += lim > 2 ? 1 : 0.5) g += '<line class="grid" x1="' + pad.l + '" x2="' + (w - pad.r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text x="' + (pad.l - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + (v === 0 ? "0" : sg(v, 1)) + "</text>";
+    g += '<line x1="' + pad.l + '" x2="' + (w - pad.r) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="' + cssv("--ink2") + '" stroke-width="1"/>';
+    const lab = key === "within" ? ["Least vs county", "", "", "", "Most vs county"] : ["Least campaigned", "", "", "", "Most campaigned"];
+    let bars = "";
+    rows.forEach((r, i) => {
+      const x0 = pad.l + i * gw + (gw - 3 * bw - 4) / 2;
+      SER.forEach(([k, l, c], j) => {
+        const v = r[k], y = Math.min(Y(v), Y(0)), hh = Math.max(1, Math.abs(Y(v) - Y(0)));
+        bars += '<rect x="' + (x0 + j * (bw + 2)) + '" y="' + y + '" width="' + bw + '" height="' + hh + '" rx="2" fill="' + cssv(c) + '" data-t="' + esc("<b>Fifth " + r.fifth + "</b> (" + fmt(r.precincts) + " precincts, " + Math.round(100 * r.share_philadelphia) + "% in Philadelphia)<br>" + l + ": " + sg(v, 2) + " points" + (key === "within" ? " vs its county" : "")) + '"/>';
+      });
+      g += '<text x="' + (pad.l + i * gw + gw / 2) + '" y="' + (h - pad.b + 16) + '" text-anchor="middle">' + (i + 1) + "</text>" + (lab[i] ? '<text x="' + (pad.l + i * gw + gw / 2) + '" y="' + (h - pad.b + 30) + '" text-anchor="middle" class="sm">' + lab[i] + "</text>" : "");
+    });
+    g += '<text x="' + (pad.l - 34) + '" y="' + (pad.t + (h - pad.t - pad.b) / 2) + '" text-anchor="middle" transform="rotate(-90 ' + (pad.l - 34) + " " + (pad.t + (h - pad.t - pad.b) / 2) + ')">points</text>';
+    g += '<text x="' + (pad.l + (w - pad.l - pad.r) / 2) + '" y="' + (h - 2) + '" text-anchor="middle">' + (key === "within" ? "Campaign exposure compared with the rest of the county, in fifths" : "Campaign exposure, in fifths of precincts") + "</text>";
+    el.innerHTML = '<svg viewBox="0 0 ' + w + " " + h + '" width="100%" role="img" aria-label="Bar chart: change from 2020 to 2024 by fifth of campaign exposure">' + g + bars + "</svg>";
+    const svg = $("svg", el);
+    svg.onmousemove = (e) => { const r = e.target.closest("rect"); r ? showTip(r.dataset.t, e) : hideTip(); };
+    svg.onmouseleave = hideTip;
+    $("#fifseg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; PA.fk = b.dataset.k;
+      document.querySelectorAll("#fifseg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); drawFifths(); };
   }
 
   /* ---------------------------------------------------------------- shared bits */
@@ -159,7 +303,7 @@
     const any = f.any || { screened: 0, persist: 0 };
     const exp = expectedPersist();
     const hb = t.hb_assessed ? t.hb_assessed.share : t.assessed.share;
-    app.innerHTML =
+    app.innerHTML = resultsHead("results") +
       "<h1>" + esc(s.label) + "</h1>" +
       '<p class="muted">Every precinct is compared with comparable precincts. Anything unusual is screened, then has to survive several independent checks before it is listed for human review.</p>' +
       '<div class="cards">' +
@@ -246,7 +390,7 @@
     const sd = S.stateData, c = sd.contests[S.contest];
     const stOpts = S.summary.states.map((s) => '<option value="' + esc(s.code) + '"' + (s.code === sd.state_po ? " selected" : "") + ">" + esc(s.name) + "</option>").join("");
     const cOpts = Object.keys(sd.contests).map((k) => '<option value="' + esc(k) + '"' + (k === S.contest ? " selected" : "") + ">" + esc(sd.contests[k].label) + (sd.contests[k].rows ? "" : " (not analysed)") + "</option>").join("");
-    let html = "<h1>" + esc(sd.state) + " · " + esc(c.label) + "</h1>" +
+    let html = resultsHead("explore") + "<h1>" + esc(sd.state) + " · " + esc(c.label) + "</h1>" +
       '<div class="controls"><select id="selS" aria-label="State">' + stOpts + '</select><select id="selC" aria-label="Race">' + cOpts + "</select></div>";
 
     if (!c.rows) {
@@ -432,7 +576,7 @@
   /* ---------------------------------------------------------------- reliability */
   function renderReliability() {
     const c = S.calib || {}, ch = c.chain || {}, f = S.summary.totals.funnel || {};
-    let h = "<h1>Reliability</h1><p class='muted'>Two questions: how often would these checks list a precinct if nothing at all were wrong, and how often do they catch a problem that really is there? Both are answered by simulating elections on this dataset's own precincts.</p>";
+    let h = resultsHead("reliability") + "<h1>Reliability: tested with simulated fraud</h1><p class='muted'>Two questions: how often would these checks list a precinct if nothing at all were wrong, and how often do they catch a problem that really is there? Both are answered by simulating elections on this dataset's own precincts.</p>";
     if (!ch.signals) { app.innerHTML = h + '<div class="panel"><p class="muted">This dataset was processed without the calibration step.</p></div>'; return; }
     h += '<div class="panel"><h2>Clean elections versus the real one</h2><p class="small">Clean elections are simulated from the fitted model (' + ch.reps + ' times) and pushed through every check. Real counts well above the clean-election counts mean real precincts are more varied than any model, which is why the later checks matter.</p><div class="tw"><table><tr><th>Signal</th><th class="num">Precincts</th><th class="num">Screened: clean</th><th class="num">Screened: real</th><th class="num">Remain: clean</th><th class="num">Remain: real</th></tr>';
     Object.keys(ch.signals).forEach((m) => { const v = ch.signals[m], r = f[m] || {};
@@ -470,7 +614,7 @@
   function renderMethod() {
     const s = S.summary, p = s.params, q = s.data_quality || {}, cr = s.cross, en = s.enull_info || {};
     const step = (n, t, b) => '<div class="panel step"><div class="num-badge">' + n + "</div><div><h2>" + t + "</h2>" + b + "</div></div>";
-    let h = "<h1>Method</h1><p class='muted'>Each step can raise a precinct or rule it out. A precinct is listed for review only if it is raised and survives every check.</p>";
+    let h = "<h1>Method &amp; sources</h1><p class='muted'>How <b>our checks</b> work. Each step can raise a precinct or rule it out. A precinct is listed for review only if it is raised and survives every check. Counts on this page are for <b>" + esc(S.ds.label) + "</b> (change the race in <a href=\"#/results\">Results by race</a>). Data sources and citations are <a href=\"#/method/sources\">at the bottom</a>.</p>";
     h += step(1, "What is measured", "<ul class='muted'><li><b>Vote share:</b> Democratic ÷ (Democratic + Republican). Races with one Democrat and one Republican only.</li><li><b>Under-votes:</b> ballots with no choice in this race ÷ ballots, where reported.</li><li><b>Voting mode:</b> early/absentee ÷ all votes, where the file splits votes by mode.</li><li><b>Turnout:</b> votes cast in the race ÷ registered voters, where the file supplies registration" + (s.has_turnout ? "" : " (not available for this dataset)") + ". Precincts reporting more votes than registered voters are set aside as a data problem, not compared.</li><li><b>Cross-race gap:</b> vote share in this race minus vote share in another race on the same ballot (when a second file is loaded).</li></ul>");
     h += step(2, "Screen: peer z-score", "<p class='muted'>Each precinct is compared with precincts in the same race, county and local election authority (or the whole race if fewer than " + p.min_peers + " peers): z = (precinct − peer median) ÷ √(between-precinct spread² + chance noise for its size). |z| ≥ " + p.z_flag + " and isolated from similar precincts puts it on the screen.</p>");
     h += step(3, "Screen: hierarchical Bayesian model", "<p class='muted'>A beta-binomial model with partial pooling: each county's typical value and spread are estimated from its own precincts and pulled toward its district's, more strongly the fewer precincts it has. This assesses precincts in small counties too (races need only " + p.hb_min_district + " precincts) and handles the skew of lopsided areas. Each precinct gets a posterior predictive p-value: how surprising its count is under the fitted model. The p-values are calibrated by simulation (see Reliability).</p>");
@@ -481,9 +625,30 @@
     h += step(7, "Check: the other race on the ballot", s.has_cross
       ? "<p class='muted'>Precincts are matched to <b>" + esc(cr.source_file) + "</b> by state, county, jurisdiction and cleaned name; precincts split between districts are skipped. Matched: " + fmt(cr.matched) + " of " + fmt(cr.eligible) + " eligible (" + (cr.match_rate != null ? (cr.match_rate * 100).toFixed(1) + "%" : "–") + "); " + fmt(cr.split) + " split, " + fmt(cr.unmatched) + " unmatched. A vote-share screen is explained when the gap between the two races is ordinary (|gap z| < " + p.cross_explain_z + "): the voters, not the count, make the precinct unusual. Unusual gaps are a signal of their own (candidate home areas and local campaigns are common causes).</p>"
       : "<p class='muted'>Not run for this dataset: load a second office from the same election with <code>--companion</code> (see README).</p>");
-    h += '<div class="panel"><h2>Beyond these checks</h2><p class="muted">Two further comparisons have their own pages. <a href="#/eforensics">eforensics</a> runs Walter Mebane\'s fraud model and these checks on the same 2020 census districts. <a href="#/pa2024">PA 2024 study</a> adds precinct history, campaign activity and campaign spending for the 2024 presidential and House elections in Pennsylvania, tests both methods on simulated elections, and compares the result with Mebane\'s published analysis. Spatial-neighbour checks are not part of this version.</p><p class="muted"><b>About the eforensics numbers on this site.</b> Every eforensics result computed here comes from our own Python re-implementation of Mebane\'s model. We did not run his R package (eforensics with JAGS) and did not repeat his exact statistics, so our figures are not the same as his. Where the site quotes his published Pennsylvania figures, they are labelled "as published".</p></div>';
-    h += '<div class="panel"><h2>This run</h2><div class="tw"><table><tr><th>Item</th><th class="num">Count</th></tr>' +
+    h += '<div class="panel"><h2>Beyond these checks</h2><p class="muted">Two further comparisons have their own pages. <a href="#/eforensics">eforensics 2020</a> runs Walter Mebane\'s fraud model and these checks on the same 2020 census districts. <a href="#/pa2024">Pennsylvania 2024</a> adds precinct history, campaign activity and campaign spending for the 2024 presidential and House elections in Pennsylvania, tests both methods on simulated elections, and compares the result with Mebane\'s published analysis. Spatial-neighbour checks are not part of this version.</p><p class="muted"><b>About the eforensics numbers on this site.</b> Every eforensics result computed here comes from our own Python re-implementation of Mebane\'s model. We did not run his R package (eforensics with JAGS) and did not repeat his exact statistics, so our figures are not the same as his. Where the site quotes his published Pennsylvania figures, they are labelled "as published".</p></div>';
+    h += '<div class="panel"><h2>This run: ' + esc(S.ds.short) + '</h2><div class="tw"><table><tr><th>Item</th><th class="num">Count</th></tr>' +
       Object.keys(q).map((k) => "<tr><td>" + esc(k.replace(/_/g, " ")) + '</td><td class="num">' + fmt(q[k]) + "</td></tr>").join("") + '</table></div><p class="small">Generated ' + esc(s.generated) + " from " + esc(s.source_file) + ".</p></div>";
+    h += '<div class="panel" id="sources"><h2>Data sources and citations</h2>' +
+      "<h3>Election returns and registration</h3><ul class='cite'>" +
+      "<li>MIT Election Data and Science Lab (MEDSL). <i>U.S. House precinct-level returns 2018</i>; <i>U.S. Senate precinct-level returns 2018</i>; <i>U.S. Senate precinct-level returns 2020</i>. Harvard Dataverse. <a href=\"https://electionlab.mit.edu/data\">electionlab.mit.edu/data</a>. Used for: Results by race (House 2018, Senate 2018, Senate 2020).</li>" +
+      "<li>Pennsylvania Department of State, Bureau of Commissions, Elections and Legislation. <i>2024 General Election: Election Returns Precinct Data</i> (extracted January 2025) and <i>Voter Registration Precinct Data</i> (extracted December 23, 2024). <a href=\"https://www.pa.gov/agencies/dos/resources/voting-and-elections-resources/voting-and-election-statistics/election-data.html\">Election Data</a>. Used for: PA 2024, PA 2024 House and the Pennsylvania 2024 study.</li>" +
+      "<li>Pennsylvania Department of State. <i>2020 General Election: Election Returns Precinct Data</i> (extracted October 6, 2021) and <i>Voter Registration Precinct Data</i> (extracted May 7, 2021). Same page. Used for: the 2020 → 2024 change graphs (Pennsylvania 2024 → Campaigns &amp; turnout); the original files can be downloaded there.</li></ul>" +
+      "<h3>Census geography and population</h3><ul class='cite'>" +
+      "<li>Kenny, Christopher T., and Cory McCartan. <i>census-2020</i>: 2020 Census data by voting district, with election results. ALARM Project. <a href=\"https://github.com/alarm-redist/census-2020\">github.com/alarm-redist/census-2020</a>. Licensed CC BY-SA 4.0. Used for: Senate 2020 (census districts), eforensics 2020, and precinct history in the Pennsylvania study.</li>" +
+      "<li>Voting and Election Science Team (VEST). <i>2020 Precinct-Level Election Results</i>. Harvard Dataverse. Source of the election results in the ALARM files.</li>" +
+      "<li>U.S. Census Bureau. <i>2020 Census Redistricting Data (P.L. 94-171)</i>, and <i>2020 TIGER/Line Shapefiles: Voting Districts, Pennsylvania</i> (<code>tl_2020_42_vtd20</code>). Used for: precinct locations and voting-age population.</li></ul>" +
+      "<h3>Campaign activity and spending</h3><ul class='cite'>" +
+      "<li>Federal Election Commission. Bulk data, 2023–2024 cycle: <i>Operating Expenditures</i> (<code>oppexp24</code>), <i>Committee Master</i> (<code>cm24</code>) and <i>All Candidates summary</i> (<code>weball24</code>). <a href=\"https://www.fec.gov/data/browse-data/?tab=bulk-data\">fec.gov bulk data</a>. Used for: campaign-event venues and House campaign spending.</li>" +
+      "<li>ZIP-code locations: the open-source <code>zipcodes</code> Python package.</li></ul>" +
+      "<h3>eforensics and related work</h3><ul class='cite'>" +
+      "<li>Mebane, Walter R., Jr. 2025. \"eforensics Analysis of the 2024 President Election in Pennsylvania.\" Version of June 2, 2025. University of Michigan. Precinct data in that paper: Lilli McGregor and the Election Truth Alliance. Source of every figure labelled \"as published\".</li>" +
+      "<li>Ferrari, Diogo, Kevin McAlister, and Walter R. Mebane Jr. 2018. \"Developments in Positive Empirical Models of Election Frauds: Dimensions and Decisions.\" Summer Meeting of the Society for Political Methodology. The eforensics model re-implemented here. <b>The authors' R package was not run for this project</b>, so our eforensics figures are not the same statistics as Mebane's.</li>" +
+      "<li>Klimek, Peter, Yuri Yegorov, Rudolf Hanel, and Stefan Thurner. 2012. \"Statistical Detection of Systematic Election Irregularities.\" <i>PNAS</i> 109(41): 16469–16473. The election-fingerprint idea behind the turnout-versus-share plots.</li>" +
+      "<li>Johnson, Ethan. 2021. \"Constraining Localized Vote Tampering in the 2020 US Presidential Election.\" <a href=\"https://arxiv.org/abs/2110.03661\">arXiv:2110.03661</a>.</li></ul>" +
+      "<h3>Statistical methods</h3><ul class='cite'>" +
+      "<li>Benjamini, Yoav, and Yosef Hochberg. 1995. \"Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing.\" <i>Journal of the Royal Statistical Society B</i> 57(1): 289–300.</li>" +
+      "<li>Efron, Bradley. 2004. \"Large-Scale Simultaneous Hypothesis Testing: The Choice of a Null Hypothesis.\" <i>Journal of the American Statistical Association</i> 99(465): 96–104.</li></ul>" +
+      "<p class='small'>Project by Ethan Fung and Leo Wylonis for Political Science 101: Midterm Elections, California Institute of Technology, taught by R. Michael Alvarez, Flintridge Foundation Professor of Political and Computational Social Science. Source code and data: <a href=\"https://github.com/efung2/PS-101-Final-Project\">github.com/efung2/PS-101-Final-Project</a>.</p></div>";
     app.innerHTML = h;
   }
 
@@ -496,7 +661,7 @@
     const D = EF.data, C = D.census, R = D.real, SIM = D.sim;
     if (!C) { app.innerHTML = '<div class="panel"><h2>No eforensics results yet</h2><p class="muted">Run pipeline/run_eforensics.py (see README).</p></div>'; return; }
     const t = C.totals;
-    let h = "<h1>eforensics vs. our checks</h1><p class='muted'>2020 U.S. Senate, " + fmt(t.states) + " states. Both methods are run on the <b>same " + fmt(t.units) + " census voting districts</b>: voting-age population and Senate votes from the ALARM Project's census-2020 files (votes from VEST). eforensics is Walter Mebane's Bayesian finite-mixture model of election frauds (the \"qbl\" model), re-implemented here from his specification.</p>";
+    let h = "<h1>eforensics vs. our checks</h1>" + tags("ours", "ef", "sim") + "<p class='muted'>2020 U.S. Senate, " + fmt(t.states) + " states. Both methods are run on the <b>same " + fmt(t.units) + " census voting districts</b>: voting-age population and Senate votes from the ALARM Project's census-2020 files (votes from VEST). eforensics is Walter Mebane's Bayesian finite-mixture model of election frauds (the \"qbl\" model), re-implemented here from his specification.</p>";
     h += '<div class="cards">' +
       card("Census districts analysed", fmt(t.units), fmt(t.states) + " states, same districts for both methods") +
       card("eforensics: P(fraud) > 0.5", fmt(t.flag_05), pc(t.flag_05, t.units) + " of districts; " + fmt(t.flag_05_min_chain) + "–" + fmt(t.flag_05_max_chain) + " across chains", "accent") +
@@ -526,7 +691,7 @@
 
     if (R && R.states && R.states.length) {
       const cen = {}; C.states.forEach((s) => (cen[s.state_po] = s));
-      h += '<div class="panel"><h2>Robustness: real official counts</h2><p class="small">The census-district votes are estimates. In these states, census districts could be matched to MEDSL precincts with agreeing vote totals, so eforensics was re-run on the <b>official MEDSL counts</b> (voting-age population from the matched district). Our side is the Senate 2020 tab, restricted to the same precincts.</p><div class="tw"><table><tr><th>State</th><th class="num">Matched precincts</th><th class="num">eforensics &gt;0.5 (real counts)</th><th class="num">eforensics &gt;0.5 (census estimates)</th><th class="num">&gt;0.9 (real)</th><th>Converged</th><th class="num">Ours: remain</th></tr>' +
+      h += '<div class="panel"><h2>Robustness: real official counts</h2><p class="small">The census-district votes are estimates. In these states, census districts could be matched to MEDSL precincts with agreeing vote totals, so eforensics was re-run on the <b>official MEDSL counts</b> (voting-age population from the matched district). Our side is the Senate 2020 race in Results by race, restricted to the same precincts.</p><div class="tw"><table><tr><th>State</th><th class="num">Matched precincts</th><th class="num">eforensics &gt;0.5 (real counts)</th><th class="num">eforensics &gt;0.5 (census estimates)</th><th class="num">&gt;0.9 (real)</th><th>Converged</th><th class="num">Ours: remain</th></tr>' +
         R.states.map((s) => { const c = cen[s.state_po]; return "<tr><td>" + esc(s.state_po) + '</td><td class="num">' + fmt(s.n) + '</td><td class="num">' + fmt(s.flag_05) + " <span class='small'>(" + pc(s.flag_05, s.n, 0) + ')</span></td><td class="num">' + (c ? pc(c.flag_05, c.n, 0) : "–") + '</td><td class="num">' + fmt(s.flag_09) + "</td><td>" + (s.converged ? "yes" : "<span class='badge ok'>no</span>") + '</td><td class="num"><b>' + fmt(s.ours_remain) + "</b></td></tr>"; }).join("") +
         "</table></div><p class='small'>Matching rule per state and match rates: " + (R.match_report || []).filter((m) => m.used).map((m) => esc(m.state_po) + " " + m.usable_pct + "%").join(", ") + ". States below 45% were not used.</p></div>";
     }
@@ -578,18 +743,19 @@
     N: ["Remains (no 2020 match)", ""],
   };
 
-  async function renderPA2024() {
+  async function renderPA2024(secKey) {
     if (!PA.data) {
       try { PA.data = await getJSON("data/pa-2024-study/study.json"); }
       catch (e) { app.innerHTML = '<div class="panel"><h2>No Pennsylvania 2024 study yet</h2><p class="muted">Run pipeline/pa_convert.py, pa_features.py and pa_study.py (see README).</p></div>'; return; }
       try { PA.house = await getJSON("data/pa-2024-study/house.json"); } catch (e) { PA.house = null; }
       try { PA.sim = await getJSON("data/pa-2024-study/sim.json"); } catch (e) { PA.sim = null; }
+      try { PA.camp = await getJSON("data/pa-campaigns/campaign.json"); } catch (e) { PA.camp = null; }
     }
     const D = PA.data, B = D.build, F = D.features, M = D.mebane, O = D.ours, st = {};
     O.stages.forEach((s) => (st[s.key] = s));
     const ev = F.events;
-    let h = "<h1>Pennsylvania 2024: does campaign activity explain the anomalies?</h1>" +
-      "<p class='muted'>Walter Mebane's eforensics model estimated more than 200,000 \"fraudulent\" votes in Pennsylvania's 2024 presidential election, then argued that most are probably ordinary voter behaviour in a heavily campaigned state. This page tests that idea directly: the same election, rebuilt from the state's own files, run through our checks with each precinct's history and nearby campaign activity taken into account.</p>";
+    const sec = {};
+    let h = "<p class='muted'>Walter Mebane's eforensics model estimated more than 200,000 \"fraudulent\" votes in Pennsylvania's 2024 presidential election, then argued that most are probably ordinary voter behaviour in a heavily campaigned state. This page tests that idea directly: the same election, rebuilt from the state's own files, run through our checks with each precinct's history and nearby campaign activity taken into account.</p>";
 
     h += '<div class="cards">' +
       card("Precincts analysed", fmt(B.units), fmt(B.registered_total) + " registered voters, " + fmt(B.president.all_candidates) + " votes for President") +
@@ -600,9 +766,10 @@
     h += '<div class="callout"><b>What we found.</b><ul class="tight">' +
       "<li><b>Far fewer votes are called into question.</b> Our checks leave " + fmt(st.campaign.precincts) + " precincts and about " + fmt(Math.round(st.campaign.votes_above)) + " leader votes above expectation, against " + fmt(Math.round(M.table3.fraud_votes)) + " to " + fmt(Math.round(M.table2.fraud_votes)) + " \"fraudulent\" votes in the eforensics analysis. This supports the hypothesis that a model allowing for legitimate variation predicts fewer.</li>" +
       "<li><b>Precinct history did the explaining, not campaign events.</b> Each precinct's 2020 result, 2020 turnout, population make-up and party registration account for most of what looks unusual. Adding nearby campaign events changed almost nothing (" + fmt(st.history.precincts) + " precincts remain with or without it).</li>" +
+      (PA.camp ? "<li><b>Campaign events did not line up with higher turnout.</b> From 2020 to 2024, statewide turnout changed by " + sg(PA.camp.change.statewide.all, 2) + " points, and it rose less where campaigns held more events; comparing precincts within the same county, the link is close to zero. See <a href=\"#/pa2024/campaigns\">Campaigns &amp; turnout</a>.</li>" : "") +
       (PA.sim && PA.sim.scenarios && PA.sim.scenarios[0].eforensics ? "<li><b>Tested on simulated elections with known truth.</b> With no fraud at all, eforensics put about " + Math.round((100 * PA.sim.scenarios[0].eforensics.flag) / PA.sim.scenarios[0].units) + "% of precincts in a fraud class; our checks flagged " + fmt(PA.sim.scenarios[0].ours.flag) + ". With planted fraud, ours caught most large cases and few small ones (see Simulated elections below).</li>" : "") +
       (PA.house ? "<li><b>House races and spending.</b> In the 17 U.S. House races, " + fmt(PA.house.stages.pipeline) + " precincts survived the standard checks and " + fmt(PA.house.stages.spending) + " remain after history and campaign spending; spending explained " + fmt(PA.house.stages.history - PA.house.stages.spending) + ".</li>" : "") +
-      "<li><b>Fewer flags is not the same as a better detector.</b> Our checks only catch large shifts in a single precinct (see Reliability on the PA 2024 tab), and neither method can show whether anything improper happened.</li></ul></div>";
+      "<li><b>Fewer flags is not the same as a better detector.</b> Our checks only catch large shifts in a single precinct (see <a href=\"#/reliability\">Reliability</a> for PA 2024 in Results by race), and neither method can show whether anything improper happened.</li></ul></div>";
 
     /* ---- headline comparison */
     const rows = [
@@ -626,9 +793,10 @@
       ["Not explained by precinct history", st.history.precincts, "2020 result and turnout, population make-up, party registration"],
       ["Not explained by campaign activity", st.campaign.precincts, "nearby campaign events from FEC records"],
     ];
-    h += '<div class="panel"><h2>From screen to review list</h2><p class="small">The first two rows are the same checks as on the PA 2024 tab. The last two are extra checks used only in this study: a precinct is explained when its z-score falls below ' + O.explain_z + " once the extra information is in the model.</p><div class='funnel'>" +
+    h += '<div class="panel"><h2>From screen to review list</h2><p class="small">The first two rows are the same checks as for PA 2024 in Results by race. The last two are extra checks used only in this study: a precinct is explained when its z-score falls below ' + O.explain_z + " once the extra information is in the model.</p><div class='funnel'>" +
       fun.map((s, i) => '<div class="fr"><div class="fl">' + esc(s[0]) + '<span class="small">' + esc(s[2]) + '</span></div><div class="fb"><div class="bar' + (i === fun.length - 1 ? " last" : "") + '" style="width:' + Math.max(0.4, (100 * s[1]) / Math.max(1, O.screened)) + '%"></div></div><div class="fv">' + fmt(s[1]) + "</div></div>").join("") + "</div></div>";
 
+    sec.summary = h; h = "";
     const zc = (z) => (z == null ? "–" : zf(z));
     h += '<div class="panel"><h2>The ' + fmt(D.review.length) + ' precincts that survived the standard checks</h2><p class="small">Turnout is votes for President ÷ registered voters. The three z-scores show how unusual the flagged signal is against the county alone, then with precinct history, then with campaign activity added (not computed for the gap between races). The last column is zero once a precinct is explained.</p><div class="tw"><table class="compact"><tr><th>Precinct</th><th>Signal</th><th>Outcome</th><th class="num">Registered</th><th class="num">Turnout <span class="small">(expected)</span></th><th class="num">Trump <span class="small">/ Senate R</span></th><th class="num">z: county</th><th class="num">+ history</th><th class="num">+ campaign</th><th class="num">Leader votes vs expected</th></tr>' +
       D.review.map((r) => {
@@ -640,11 +808,44 @@
       }).join("") + "</table></div>" +
       "<p class='small' style='margin-top:10px'><b>Reading the list.</b> " + fmt(D.review.filter((r) => r.signals.includes("R") && r.turnout < r.turnout_expected).length) + " of the " + fmt(D.review.length) + " stand out for <i>low</i> turnout. Several are in college towns (Gettysburg, Indiana, Meadville, Lower Oxford near Lincoln University), where students register and then leave or do not vote; those tied to 2020 are explained once history is included. Milford Township and Milford Borough (Pike County) show mirror-image gaps between the presidential and Senate results, the pattern produced when two precincts' figures are swapped in one race in a results file: a record to check against the county canvass, not evidence about voters. \"No 2020 match\" means the precinct could not be linked to a 2020 census voting district, so the history check could not be applied.</p></div>";
 
+    sec.data = h; h = "";
     /* ---- campaign activity */
     const mod = (m, k) => D.signals[m].models[k];
     const cf = (m) => mod(m, "campaign").coef.filter((c) => /^events_/.test(c.name));
-    h += '<div class="panel"><h2>Campaign activity: what was measured and what it explains</h2>' +
-      "<p class='muted'>Campaign activity is measured from Federal Election Commission spending records: payments by the two presidential campaigns and their national party committees to Pennsylvania venues for event space (" + esc(ev.window[0]) + " to " + esc(ev.window[1]) + "). That gives " + fmt(ev.venues) + " venues, " + fmt(ev.dem) + " on the Democratic side and " + fmt(ev.rep) + " on the Republican side, located by ZIP code. A precinct's exposure to a side is the sum over that side's venues of a weight that halves about every 10 km (e<sup>−distance ÷ " + ev.decay_km + " km</sup>).</p>" +
+    const CP = PA.camp;
+    const r2 = (x) => (x < 0 ? "−" : "+") + Math.abs(x).toFixed(2);
+    const pt = (x) => sg(x, 2) + " points";
+    h += '<div class="callout"><b>The question.</b> If campaign events bring voters out, precincts near them should have higher turnout, or at least turnout that rose more than elsewhere. A boost like that, left out of a fraud model, could be mistaken for fraud. This section follows the evidence in four steps, from the raw data to the study\'s own models.</div>';
+    h += '<div class="panel"><h2>What was measured</h2>' + tags("data") + "<p class='muted'>Campaign activity is measured from Federal Election Commission spending records: payments by the two presidential campaigns and their national party committees to Pennsylvania venues for event space (" + esc(ev.window[0]) + " to " + esc(ev.window[1]) + "). That gives " + fmt(ev.venues) + " venues, " + fmt(ev.dem) + " on the Democratic side and " + fmt(ev.rep) + " on the Republican side, located by ZIP code. A precinct's exposure to a side is the sum over that side's venues of a weight that halves about every 10 km (e<sup>−distance ÷ " + ev.decay_km + " km</sup>).</p>" +
+      '<h3>Where the events were</h3><div id="pamap"></div>' +
+      '<div class="legend"><span><i style="background:var(--ink3);opacity:.5"></i>Precinct</span><span><i class="sq" style="background:var(--s1)"></i>Democratic-side event venue</span><span><i class="tri"></i>Republican-side event venue</span><span><i style="background:var(--flag)"></i>Precinct on the review list</span></div></div>';
+    if (CP) {
+      const L = CP.levels_2024, C = CP.change, top = CP.fifths.all[4];
+      const fig = (f, alt, cap) => '<figure class="fig"><a href="data/pa-campaigns/' + f + '" target="_blank" rel="noopener" title="Open full size"><img src="data/pa-campaigns/' + f + '" alt="' + esc(alt) + '" width="2400" height="1536" loading="lazy"></a><figcaption>' + cap + "</figcaption></figure>";
+      h += '<div class="panel"><h2><span class="stepn">1</span>2024: votes line up with where each party\'s voters live</h2>' + tags("data") +
+        "<p class='muted'>The plain relationship between campaign events and votes in 2024. Top row: Pennsylvania's " + fmt(L.counties) + " counties. Bottom row: " + fmt(L.precincts) + " precincts, with a line through the middle of the cloud.</p>" +
+        fig("campaign-turnout.png", "Six scatter plots of 2024 turnout, Harris votes and Trump votes per registered voter against nearby campaign events, for counties and precincts.",
+          "Pennsylvania 2024. Left: all votes for President ÷ registered voters. Middle: Harris votes ÷ registered voters against Democratic-side events. Right: Trump votes ÷ registered voters against Republican-side events. Click to enlarge.") +
+        "<ul class='muted tight'><li><b>Harris did better where Democrats campaigned</b> (precinct rank correlation " + r2(L.dem.precinct_rho) + "), and <b>Trump did worse where Republicans campaigned</b> (" + r2(L.rep.precinct_rho) + "). Overall turnout was a little <i>lower</i> where events were concentrated (" + r2(L.all.precinct_rho) + ").</li>" +
+        "<li><b>This is geography, not campaigning.</b> Both sides rented venues in cities and large towns (Philadelphia, Pittsburgh, Erie, Harrisburg, Allentown, Reading and others), and exposure adds up every venue within a few miles, so it is highest in dense urban areas, Philadelphia above all. Those areas lean Democratic and often have lower turnout, so “more events nearby” largely means “more urban”. That is why Republican events seem to come with <i>fewer</i> Trump votes.</li></ul>" +
+        "<p class='small'>Rank correlation (Spearman ρ) runs from −1 to +1; 0 means no relationship. It measures association only.</p></div>";
+      h += '<div class="panel"><h2><span class="stepn">2</span>2020 → 2024: did more campaigning mean more votes than last time?</h2>' + tags("data") +
+        "<p class='muted'>Comparing each precinct with <i>itself</i> four years earlier removes its long-standing lean. Each point is the change from 2020 to 2024, in percentage points of registered voters, using the state's official files for both years (" + fmt(C.precincts) + " precincts that could be linked across years).</p>" +
+        fig("campaign-change.png", "Six scatter plots of the change from 2020 to 2024 in turnout, Democratic votes and Trump votes per registered voter against nearby campaign events.",
+          "Change from 2020 to 2024. Left: turnout. Middle: Harris 2024 minus Biden 2020. Right: Trump 2024 minus Trump 2020. Points above the zero line went up. Click to enlarge.") +
+        "<ul class='muted tight'><li><b>Statewide:</b> turnout " + pt(C.statewide.all) + " (" + C.rates["2020"].all.toFixed(1) + "% → " + C.rates["2024"].all.toFixed(1) + "%), Trump " + pt(C.statewide.rep) + ", Harris compared with Biden " + pt(C.statewide.dem) + ".</li>" +
+        "<li><b>The rise was smaller, not bigger, where campaigns held more events.</b> Rank correlations across precincts: turnout " + r2(C.all.precinct_rho) + ", Harris vs Biden " + r2(C.dem.precinct_rho) + " (against Democratic events), Trump " + r2(C.rep.precinct_rho) + " (against Republican events).</li>" +
+        "<li><b>Philadelphia,</b> the most-campaigned county: turnout " + pt(C.counties_named.Philadelphia.all) + ", Harris compared with Biden " + pt(C.counties_named.Philadelphia.dem) + ", Trump " + pt(C.counties_named.Philadelphia.rep) + ".</li></ul>" +
+        "<p class='small'>Left out: " + fmt(C.counts.redrawn) + " precincts whose registered voters changed by more than a third (probably redrawn) and " + fmt(C.counts.small) + " with fewer than " + C.min_registered + " registered voters. Linked precincts cover about 99% of registered voters and votes in both years.</p></div>";
+      h += '<div class="panel"><h2><span class="stepn">3</span>Same county, different distance from the campaigns</h2>' + tags("data") +
+        "<p class='muted'>Much of Step 2 is a big-city effect: " + Math.round(100 * top.share_philadelphia) + "% of the most-campaigned fifth of precincts are in Philadelphia. To remove differences between counties, compare precincts only with others in the same county. Precincts are split into five equal groups by campaign exposure. <b>All Pennsylvania</b> ranks them by exposure as measured. <b>Within the same county</b> ranks them by exposure compared with the rest of their county, and shows each precinct's change compared with its county's change.</p>" +
+        '<div class="controls"><div class="seg" role="group" aria-label="Comparison" id="fifseg"><button data-k="all" aria-pressed="' + (PA.fk !== "within") + '">All Pennsylvania</button><button data-k="within" aria-pressed="' + (PA.fk === "within") + '">Within the same county</button></div></div>' +
+        '<div id="fifths"></div><div class="legend" id="fiflegend"></div>' +
+        "<ul class='muted tight' style='margin-top:10px'><li><b>Across the state,</b> the least-campaigned fifth of precincts had turnout " + pt(CP.fifths.all[0].all) + " and Trump " + pt(CP.fifths.all[0].rep) + "; the most-campaigned fifth had turnout " + pt(CP.fifths.all[4].all) + " and Harris compared with Biden " + pt(CP.fifths.all[4].dem) + ".</li>" +
+        "<li><b>Within counties the bars nearly vanish.</b> Every fifth is within " + Math.max(...CP.fifths.within.flatMap((r) => [r.all, r.dem, r.rep].map(Math.abs))).toFixed(2) + " points of its county, and the rank correlation between relative exposure and relative change is " + r2(C.within_county_precinct_rho.all) + " for turnout, " + r2(C.within_county_precinct_rho.dem) + " for the Democratic vote and " + r2(C.within_county_precinct_rho.rep) + " for Trump. Precincts closer to campaign events did not turn out more, or shift more toward the side that campaigned there, than their neighbours.</li></ul></div>";
+    }
+    h += '<div class="panel"><h2><span class="stepn">4</span>Inside the study\'s models</h2>' + tags("ours") +
+      "<p class='muted'>Our checks compare each precinct with its own county and, in this study, with its own history: the 2020 result and turnout, population make-up and party registration. Adding campaign exposure to those models barely changes what they explain.</p>" +
       '<div class="kv">' +
       "<div><div class='k'>Turnout explained within counties</div><div class='v'>" + pct(mod("turnout", "history").r2_within, 1) + " → " + pct(mod("turnout", "campaign").r2_within, 1) + "</div><div class='n'>precinct history alone → with campaign events added</div></div>" +
       "<div><div class='k'>Vote share explained within counties</div><div class='v'>" + pct(mod("share", "history").r2_within, 1) + " → " + pct(mod("share", "campaign").r2_within, 1) + "</div><div class='n'>precinct history alone → with campaign events added</div></div>" +
@@ -652,10 +853,14 @@
       '<div class="tw"><table><tr><th>Outcome</th><th>Campaign events nearby</th><th class="num">Effect of a typical difference</th><th class="num">Margin of error (±2 SE)</th><th>Distinguishable from zero?</th></tr>' +
       [["turnout", "Turnout"], ["share", "Harris share of two-party vote"]].map(([m, lab]) => cf(m).map((c) =>
         "<tr><td>" + lab + "</td><td>" + (c.name === "events_dem_log" ? "Democratic side" : "Republican side") + '</td><td class="num">' + sg(c.iqr_effect_points, 2) + ' points</td><td class="num">± ' + (2 * c.iqr_effect_se_points).toFixed(2) + " points</td><td>" + (Math.abs(c.z) >= 2 ? "yes (z = " + zf(c.z) + ")" : "no (z = " + zf(c.z) + ")") + "</td></tr>").join("")).join("") +
-      "</table></div><p class='small' style='margin-top:8px'>\"Typical difference\" is the gap between a precinct at the 25th and one at the 75th percentile of exposure <i>within the same county</i>. Standard errors are clustered by county. These are associations, not effects of campaigning: campaigns choose where to hold events. All are well under one percentage point, which is why the campaign term rules out no additional precincts.</p>" +
-      '<h3>Where the events were</h3><div id="pamap"></div>' +
-      '<div class="legend"><span><i style="background:var(--ink3);opacity:.5"></i>Precinct</span><span><i class="sq" style="background:var(--s1)"></i>Democratic-side event venue</span><span><i class="tri"></i>Republican-side event venue</span><span><i style="background:var(--flag)"></i>Precinct on the review list</span></div></div>';
-
+      "</table></div><p class='small' style='margin-top:8px'>\"Typical difference\" is the gap between a precinct at the 25th and one at the 75th percentile of exposure <i>within the same county</i>. Standard errors are clustered by county. These are associations, not effects of campaigning: campaigns choose where to hold events. All are well under one percentage point, which is why the campaign term rules out no additional precincts.</p>" + "</div>";
+    h += '<div class="callout o"><b>What this means for the hypothesis.</b> Campaign activity, as far as it can be measured from FEC venue records, does not explain the anomalies. Its raw link with votes is mostly geography (Step 1), the change since 2020 runs the other way (Step 2), and within counties it is close to zero (Steps 3 and 4). What brought the number of questioned votes far below eforensics\' was each precinct\'s own history (see <a href="#/pa2024/summary">Summary</a>). This does not show that campaigns do not matter: venue rentals miss door-knocking, advertising and outside groups (see Limits below).</div>';
+    if (CP && CP.files) {
+      h += '<div class="panel"><h2>Download the data behind these graphs</h2><p class="small">All files are in <code>docs/data/pa-campaigns/</code> in the project repository. Percentages in the CSV files are stored as fractions (0.0123 = 1.23 points).</p><div class="tw"><table class="compact"><tr><th>File</th><th>What it contains</th><th class="num">Size</th></tr>' +
+        CP.files.map((f) => '<tr><td><a href="data/pa-campaigns/' + esc(f.path) + '" download>' + esc(f.path.split("/").pop()) + "</a></td><td class='wrap-ok'>" + esc(f.about) + '</td><td class="num">' + (f.bytes >= 1e6 ? (f.bytes / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(f.bytes / 1e3)) + " KB") + "</td></tr>").join("") +
+        "</table></div></div>";
+    }
+    sec.campaigns = h; h = "";
     /* ---- House races and FEC spending */
     const HS = PA.house;
     if (HS) {
@@ -663,7 +868,7 @@
       const bt = HS.between, b1 = bt.spending_only, b2 = bt.spending_and_incumbency;
       const nm = (c) => (c ? esc(c.name.replace(/\b(\w)(\w*)/g, (_, a, b) => a + b.toLowerCase()).replace("Mackenzie", "MacKenzie").replace("Devaughn", "DeVaughn")) + "<br><span class='small'>" + money(c.disbursements) + (c.status === "incumbent" ? " · incumbent" : "") + "</span>" : "<span class='small'>no candidate</span>");
       h += '<div class="panel"><h2>House races: does campaign spending explain the anomalies?</h2>' +
-        "<p class='muted'>The same checks were run on all 17 of Pennsylvania's 2024 U.S. House races (the <b>PA 2024 House</b> tab), with the presidential race as the second race on the ballot. Campaign activity here is what each nominee's campaign spent, from the Federal Election Commission's candidate summary file. Spending is known for a whole district, not for a single precinct.</p>" +
+        "<p class='muted'>The same checks were run on all 17 of Pennsylvania's 2024 U.S. House races (<b>PA 2024 House</b> in Results by race), with the presidential race as the second race on the ballot. Campaign activity here is what each nominee's campaign spent, from the Federal Election Commission's candidate summary file. Spending is known for a whole district, not for a single precinct.</p>" +
         '<div class="kv">' +
         "<div><div class='k'>Screened as unusual</div><div class='v'>" + fmt(HS.screened) + "</div><div class='n'>of " + fmt(HS.precincts) + " precinct rows</div></div>" +
         "<div><div class='k'>Remain after the standard checks</div><div class='v'>" + fmt(hs.pipeline) + "</div><div class='n'>almost all for low turnout</div></div>" +
@@ -684,6 +889,7 @@
         "</table></div><p class='small'>Most of these are the same low-turnout precincts as on the presidential list (college towns and small boroughs). Turnout in a House race is House votes ÷ registered voters. Precincts split between two districts (" + fmt(HS.split_rows) + " rows) are not compared on turnout.</p></details></div>";
     }
 
+    sec.house = h; h = "";
     /* ---- simulated elections */
     const SM = PA.sim;
     if (SM && SM.scenarios && SM.scenarios[0].eforensics) {
@@ -715,6 +921,7 @@
         "<p class='small'>How to read this: a useful detector needs both columns to look good at once: many planted precincts caught <i>and</i> few false alarms. Our checks were run without a second race (none is simulated), so the cross-race check could not help them. eforensics is our Python re-implementation (" + SM.settings.chains + " chains); its chains " + (SM.scenarios.every((s) => s.eforensics.converged) ? "agreed" : "did not always agree") + ". Script: <code>pipeline/pa_sim.py</code>.</p></div>";
     }
 
+    sec.sims = h; h = "";
     /* ---- eforensics re-run */
     if (D.eforensics && D.eforensics.length) {
       const any = D.eforensics[0], by = {}; D.eforensics.forEach((e) => (by[e.spec] = e));
@@ -731,6 +938,7 @@
     h += '<div class="panel"><h2>Election fingerprint</h2><p class="small">Each dot is a precinct: turnout (votes ÷ registered voters) against Trump\'s share of the vote. eforensics reads the broad shape of this cloud; our checks look for precincts that stand apart from their own county.</p><div id="pafp"></div>' +
       '<div class="legend"><span><i style="background:var(--s1)"></i>Not screened</span><span><i class="ring"></i>Screened, then ruled out</span><span><i style="background:var(--flag)"></i>Remains for review</span></div></div>';
 
+    sec.eforensics = h; h = "";
     /* ---- data notes */
     const diffT = B.official.trump - B.president.trump, diffH = B.official.harris - B.president.harris;
     h += '<div class="panel"><h2>How the data were built</h2><ul class="muted tight">' +
@@ -741,11 +949,21 @@
       "<li><b>Our models.</b> Turnout and Harris's two-party share are modelled on the logit scale with county effects, then precinct history (2020 Trump share, 2020 turnout, shares of the voting-age population that are White, Black and Hispanic, party registration shares, precinct size), then campaign-event exposure. Fits are robust to outliers so that unusual precincts do not steer them.</li>" +
       "<li><b>Committees counted.</b> " + Object.values(ev.committees).map(esc).join("; ") + ".</li></ul></div>";
 
+    sec.data += h; h = "";
     h += '<div class="callout"><b>Limits.</b> Campaign activity here means rented event venues only. Field offices, door-knocking, advertising and outside groups do not appear in these FEC records at a usable location (payroll is recorded at campaign headquarters, and much of the Republican ground operation was run by outside groups), so a small measured effect is not proof that campaigning did not matter. Venue ZIP codes are approximate locations. Precinct history is taken from 2020 voting districts, so redrawn precincts are not covered. The published eforensics figures and ours come from slightly different files.</div>';
 
+    sec.campaigns += h; h = "";
     h += '<p class="small">Sources: Mebane, W. R. Jr. (2025), "eforensics Analysis of the 2024 President Election in Pennsylvania" (June 2 version); Pennsylvania Department of State, 2024 General Election precinct returns and voter registration; Federal Election Commission bulk data, 2023-2024 operating expenditures and committee master file; U.S. Census Bureau 2020 TIGER/Line voting districts; ALARM Project census-2020 files (Kenny and McCartan) with VEST election results. Full citations are at the foot of the page.</p>';
-    app.innerHTML = h;
-    drawPAMap(D); drawPAFingerprint(D); if (PA.house) drawHouseScatter(PA.house);
+    sec.data += h;
+    const SECS = [["summary", "Summary"], ["campaigns", "Campaigns & turnout"], ["house", "House & spending"], ["sims", "Simulated fraud"], ["eforensics", "eforensics re-run"], ["data", "Precincts & data"]]
+      .filter(([k]) => sec[k]);
+    const cur = SECS.some(([k]) => k === secKey) ? secKey : "summary";
+    app.innerHTML = "<h1>Pennsylvania 2024: does campaign activity explain the anomalies?</h1>" + subnav(SECS, cur, "#/pa2024/", "Pennsylvania 2024 sections") +
+      tags.apply(null, { summary: ["ours", "ef"], campaigns: ["data", "ours"], house: ["data", "ours"], sims: ["ours", "ef", "sim"], eforensics: ["ef"], data: ["data", "ours"] }[cur]) + sec[cur] + pager(SECS, cur, "#/pa2024/");
+    if ($("#pamap")) drawPAMap(D);
+    if ($("#pafp")) drawPAFingerprint(D);
+    if ($("#hsc") && PA.house) drawHouseScatter(PA.house);
+    if ($("#fifths")) drawFifths();
   }
 
   function drawHouseScatter(HS) {

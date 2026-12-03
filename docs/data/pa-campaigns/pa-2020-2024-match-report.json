@@ -1,0 +1,46 @@
+{
+ "pieces_2024": 9187,
+ "pieces_2020": 9187,
+ "piece_links": {
+  "code and name": 9136,
+  "not linked": 37,
+  "name only": 14
+ },
+ "units_2024": 9153,
+ "units_2020": 9148,
+ "groups": 9097,
+ "groups_usable": 9082,
+ "groups_dropped": {
+  "only in one year": 69,
+  "has an unlinked piece": 19
+ },
+ "groups_split_or_merged": 0,
+ "coverage": {
+  "registered_2024": [
+   9073876,
+   9175133
+  ],
+  "registered_2020": [
+   9005580,
+   9090920
+  ],
+  "votes_2024": [
+   6951994,
+   7031737
+  ],
+  "votes_2020": [
+   6848523,
+   6916044
+  ]
+ },
+ "president_2020_file_vs_certified": {
+  "biden": [
+   3457343,
+   3458229
+  ],
+  "trump": [
+   3379320,
+   3377674
+  ]
+ }
+}

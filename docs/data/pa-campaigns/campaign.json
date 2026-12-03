@@ -1,0 +1,279 @@
+{
+ "levels_2024": {
+  "counties": 67,
+  "precincts": 9147,
+  "all": {
+   "county_rho": -0.015,
+   "precinct_rho": -0.382
+  },
+  "dem": {
+   "county_rho": 0.677,
+   "precinct_rho": 0.78
+  },
+  "rep": {
+   "county_rho": -0.484,
+   "precinct_rho": -0.756
+  }
+ },
+ "change": {
+  "counts": {
+   "matched": 9097,
+   "used": 8914,
+   "redrawn": 83,
+   "small": 85,
+   "unusable": 15
+  },
+  "precincts": 8914,
+  "counties": 67,
+  "min_registered": 100,
+  "ratio_kept": [
+   0.75,
+   1.33
+  ],
+  "statewide": {
+   "all": 0.59,
+   "dem": -0.77,
+   "rep": 1.49
+  },
+  "rates": {
+   "2020": {
+    "all": 76.04,
+    "dem": 38.07,
+    "rep": 37.1
+   },
+   "2024": {
+    "all": 76.63,
+    "dem": 37.3,
+    "rep": 38.58
+   }
+  },
+  "counties_named": {
+   "Philadelphia": {
+    "all": -1.23,
+    "dem": -2.71,
+    "rep": 1.14
+   },
+   "Allegheny": {
+    "all": -0.75,
+    "dem": -0.41,
+    "rep": -0.19
+   }
+  },
+  "all": {
+   "county_rho": -0.14,
+   "precinct_rho": -0.329
+  },
+  "dem": {
+   "county_rho": -0.178,
+   "precinct_rho": -0.303
+  },
+  "rep": {
+   "county_rho": -0.003,
+   "precinct_rho": -0.156
+  },
+  "within_county_precinct_rho": {
+   "all": -0.047,
+   "dem": -0.045,
+   "rep": -0.009
+  }
+ },
+ "fifths": {
+  "all": [
+   {
+    "fifth": 1,
+    "precincts": 1783,
+    "registered_2024": 1637214,
+    "median_exposure": 0.196,
+    "share_philadelphia": 0.0,
+    "all": 1.63,
+    "dem": -0.07,
+    "rep": 2.03
+   },
+   {
+    "fifth": 2,
+    "precincts": 1783,
+    "registered_2024": 2088296,
+    "median_exposure": 1.065,
+    "share_philadelphia": 0.0,
+    "all": 1.03,
+    "dem": -0.21,
+    "rep": 1.52
+   },
+   {
+    "fifth": 3,
+    "precincts": 1782,
+    "registered_2024": 2457385,
+    "median_exposure": 2.819,
+    "share_philadelphia": 0.0,
+    "all": 0.32,
+    "dem": -0.6,
+    "rep": 1.11
+   },
+   {
+    "fifth": 4,
+    "precincts": 1783,
+    "registered_2024": 1480932,
+    "median_exposure": 6.493,
+    "share_philadelphia": 0.13,
+    "all": -0.37,
+    "dem": -1.07,
+    "rep": 0.72
+   },
+   {
+    "fifth": 5,
+    "precincts": 1783,
+    "registered_2024": 1293535,
+    "median_exposure": 12.13,
+    "share_philadelphia": 0.814,
+    "all": -1.1,
+    "dem": -2.49,
+    "rep": 1.1
+   }
+  ],
+  "within": [
+   {
+    "fifth": 1,
+    "precincts": 1783,
+    "registered_2024": 1823786,
+    "median_exposure": 0.876,
+    "share_philadelphia": 0.13,
+    "all": 0.03,
+    "dem": 0.15,
+    "rep": -0.08
+   },
+   {
+    "fifth": 2,
+    "precincts": 1783,
+    "registered_2024": 1835489,
+    "median_exposure": 2.041,
+    "share_philadelphia": 0.186,
+    "all": -0.05,
+    "dem": 0.06,
+    "rep": -0.1
+   },
+   {
+    "fifth": 3,
+    "precincts": 1782,
+    "registered_2024": 1661993,
+    "median_exposure": 5.68,
+    "share_philadelphia": 0.36,
+    "all": -0.16,
+    "dem": 0.1,
+    "rep": -0.23
+   },
+   {
+    "fifth": 4,
+    "precincts": 1783,
+    "registered_2024": 1779134,
+    "median_exposure": 6.336,
+    "share_philadelphia": 0.269,
+    "all": 0.02,
+    "dem": 0.08,
+    "rep": -0.08
+   },
+   {
+    "fifth": 5,
+    "precincts": 1783,
+    "registered_2024": 1856960,
+    "median_exposure": 3.136,
+    "share_philadelphia": 0.0,
+    "all": -0.29,
+    "dem": -0.29,
+    "rep": -0.05
+   }
+  ]
+ },
+ "match": {
+  "groups": 9097,
+  "coverage": {
+   "registered_2024": [
+    9073876,
+    9175133
+   ],
+   "registered_2020": [
+    9005580,
+    9090920
+   ],
+   "votes_2024": [
+    6951994,
+    7031737
+   ],
+   "votes_2020": [
+    6848523,
+    6916044
+   ]
+  },
+  "president_2020_file_vs_certified": {
+   "biden": [
+    3457343,
+    3458229
+   ],
+   "trump": [
+    3379320,
+    3377674
+   ]
+  }
+ },
+ "files": [
+  {
+   "path": "campaign-turnout.png",
+   "about": "Step 1 figure: 2024 turnout, Harris votes and Trump votes per registered voter against nearby campaign events",
+   "bytes": 870381
+  },
+  {
+   "path": "campaign-turnout.csv",
+   "about": "Step 1 county values: registered voters, votes, exposure and rates for all 67 counties",
+   "bytes": 5421
+  },
+  {
+   "path": "campaign-change.png",
+   "about": "Step 2 figure: change from 2020 to 2024 against nearby campaign events",
+   "bytes": 794699
+  },
+  {
+   "path": "campaign-change.csv",
+   "about": "Step 2 county values: 2020 and 2024 registered voters and votes, exposure and change",
+   "bytes": 7149
+  },
+  {
+   "path": "pa-2020-2024-precinct-change.csv",
+   "about": "Every precinct used in Steps 2 and 3: both years' registered voters and votes, campaign exposure and change",
+   "bytes": 1003711
+  },
+  {
+   "path": "pa-2020-2024-matched.csv",
+   "about": "All precincts linked between 2020 and 2024, including those left out of the graphs",
+   "bytes": 687146
+  },
+  {
+   "path": "pa-2020-2024-match-report.json",
+   "about": "How many precincts, voters and votes were linked, and 2020 totals checked against the certified result",
+   "bytes": 661
+  },
+  {
+   "path": "campaign.json",
+   "about": "Every number quoted in this section, including the five exposure groups in Step 3",
+   "bytes": 3586
+  },
+  {
+   "path": "source-2020/pa2020_general_returns.txt",
+   "about": "Original file: PA Department of State, 2020 General Election Returns Precinct Data (extracted October 6, 2021)",
+   "bytes": 28738883
+  },
+  {
+   "path": "source-2020/pa2020_er_readme.txt",
+   "about": "Field layout and codes for the 2020 returns file",
+   "bytes": 4440
+  },
+  {
+   "path": "source-2020/pa2020_voter_registration.txt",
+   "about": "Original file: PA Department of State, 2020 General Voter Registration Precinct Data (extracted May 7, 2021)",
+   "bytes": 1283685
+  },
+  {
+   "path": "source-2020/pa2020_vr_readme.txt",
+   "about": "Field layout and codes for the 2020 registration file",
+   "bytes": 4744
+  }
+ ]
+}

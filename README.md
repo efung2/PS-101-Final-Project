@@ -1,256 +1,213 @@
-# Precinct Review
+# Can We Flag Election Anomalies Without Crying Fraud?
 
-Screens precinct-level election results for precincts that are unusual **compared with comparable precincts**, then runs every screened precinct through independent cross-checks. Only precincts that survive every check are listed for human review. A listed precinct is a lead to check against official records, never a finding of fraud.
+**Live site: https://efung2.github.io/PS-101-Final-Project/**
 
-```
-raw/                 your downloaded data files (not committed to GitHub)
-raw/pa-2024/         Pennsylvania 2024 files (section 6)
-pipeline/            Python: clean -> score -> cross-check -> calibrate -> export JSON
-docs/                the website (served by GitHub Pages)
-docs/data/           pipeline output; the site reads only this
-tests/               tests (run: python3 tests/test_pipeline.py)
-```
+A precinct-level study of unusual election results, built as the final project for
+**Political Science 101: Midterm Elections** at the California Institute of Technology.
 
-## What the pipeline does
+The site screens U.S. election returns for precincts that are unusual compared with similar
+precincts. It then asks how many of those have ordinary explanations, and compares the result with
+Walter R. Mebane Jr.'s *eforensics* fraud model. The main case is Pennsylvania's 2024 presidential
+election. For that race Mebane's published eforensics analysis estimated more than 200,000
+"fraudulent" votes, while also suggesting that much of it may be ordinary voter behaviour.
 
-| Step | Method | Raises or rules out |
+> Every flag on the site is a prompt to check official records, not a finding of fraud. Neither
+> method used here can show that anything improper happened.
+
+## Research question and hypotheses
+
+**How does legitimate campaign activity affect predictions of voter fraud?**
+
+- **H1. Campaign activity explains some "fraud."** If proxies for campaigning are in the model, some
+  "fraudulent votes" turn out to be legitimate, so predicted fraud is lower than in eforensics.
+  In symbols: *D = F + C + ε* (deviation = fraud + campaigning + noise).
+- **H2. Fraud stays hard to prove from vote counts.** Even a better model can only point to places
+  worth checking. Small fraud in a single precinct will remain hard to identify.
+
+## Main findings (Pennsylvania 2024)
+
+| | eforensics | Our checks |
 |---|---|---|
-| Peer z-score | precinct vs. comparable precincts in the same race, county and local election authority | raises (screen) |
-| Hierarchical Bayesian model | beta-binomial with partial pooling county -> district -> dataset; posterior predictive p-values, calibrated by simulation | raises (screen); works for small counties |
-| Multiple testing | Benjamini-Hochberg q-values on the hierarchical p-values | rules out (`T`) |
-| Empirical null | Efron's central-matching empirical null, tail-area FDR | rules out (`E`) |
-| Clusters | more similar precincts nearby than chance allows | rules out (`C`) |
-| Cross-race | same precinct, another race on the same ballot (needs a companion file) | rules out (`L`) when both races show the same pattern; raises a gap signal (`X`) when they differ |
+| Votes called into question | **210,392–225,440** "fraudulent" votes (Mebane 2025, as published) | **153** leader votes above expectation, in 7 precincts |
+| Clean simulated election, no fraud at all | 4,391 precincts flagged | 1 precinct flagged |
+| 180 planted frauds of known type and size | 112 caught, 4,493 false alarms | 20 caught, 3 false alarms |
 
-Signals: vote share (`S`), under-votes (`U`), voting mode (`M`), turnout (`R`, only when the file has a `registered_voters` column), cross-race gap (`X`). Settings are in `pipeline/config.py`.
+- **H1 is supported, but not for the reason we expected.** Each precinct's own history did the
+  explaining: its 2020 result and turnout, population make-up and party registration. Campaign events
+  added almost nothing.
+- **Campaign events did not line up with higher turnout.**
+  - From 2020 to 2024, statewide turnout rose 0.59 points of registered voters. It rose *less* where
+    campaigns held more events.
+  - When precincts are compared only with others in the same county, the link is close to zero
+    (rank correlation about −0.05).
+  - The strong raw correlations in 2024 mostly reflect urban geography.
+- **H2 is supported.** Neither method reliably caught small planted fraud. eforensics catches more
+  of it, but buries the catches among thousands of false alarms.
 
-## 1. One-time setup
+## Using the site
 
-Needs Python 3.10+. Use the command `python3` (plain `python` is Python 2 on some machines).
+| Tab | What it holds |
+|---|---|
+| **Start here** | How to use the site, and which pages rest on raw data, our checks, eforensics or simulated fraud. |
+| **Results by race** | Every race we processed: PA 2024 President, PA 2024 House, House 2018, Senate 2018, Senate 2020 and Senate 2020 on Census voting districts. Each race has three views. *Summary* has the screening funnel and review queue. *Explore precincts* plots every precinct against its peers. *Reliability* tests the checks on simulated elections. |
+| **Pennsylvania 2024** | The main study, in six sections: Summary · Campaigns & turnout (including the 2020 → 2024 graphs) · House & spending · Simulated fraud · eforensics re-run · Precincts & data. |
+| **eforensics 2020** | eforensics and our checks on the same 73,678 Census voting districts (2020 U.S. Senate, 30 states), plus a simulation with known truth. |
+| **Method & sources** | Each step of our checks, and full data citations. |
+| **Slides** | A plain-language summary deck. |
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt    # numpy, pandas, scipy, zipcodes
-python3 tests/test_pipeline.py     # should print eight PASS lines
-```
+Each section is labelled with the kind of evidence it uses:
 
-If you already had a `.venv` from before, run the `pip install` line again: SciPy is new.
+- **Data only**: numbers and graphs straight from official files.
+- **Our checks**: the model designed for this project (below).
+- **eforensics**: Mebane's model. This means either his published Pennsylvania figures or our Python
+  re-implementation of it.
+- **Simulated fraud**: elections we generated with known truth.
 
-## 2. Process the data
+## Method
 
-Put the MEDSL files in `raw/`. Each run makes one tab on the site.
+Our checks compare each precinct with comparable precincts and list it for review only if it
+survives every step:
 
-**House 2018** (add the 2018 Senate file as `--companion` once you have it):
-
-```bash
-python3 pipeline/run_pipeline.py \
-  --input raw/HOUSE_precinct_general.csv \
-  --companion raw/SENATE_precinct_general_2018.csv \
-  --dataset-id house-2018 \
-  --label "U.S. House of Representatives - Precinct Level 2018" \
-  --short-label "House 2018"
-```
-
-**Senate 2020** (companion: the 2020 House file):
-
-```bash
-python3 pipeline/run_pipeline.py \
-  --input raw/2020-SENATE-precinct-general.csv \
-  --companion raw/2020-HOUSE-precinct-general.csv \
-  --dataset-id senate-2020 \
-  --label "U.S. Senate - Precinct Level 2020" \
-  --short-label "Senate 2020"
-```
-
-Use your actual file names. Leave out the `--companion` line if you don't have that file yet: everything except the cross-race check still runs. The companion must be **the same election year** (it compares two races on the same ballot).
-
-Each run takes about 1-2 minutes and writes `docs/data/<dataset-id>/`. Add `--only-states AL,GA` for a quick trial; `--skip-calibration` skips the simulations (faster, but the Reliability page is then empty).
-
-Where to get the companion files: [MIT Election Lab data page](https://electionlab.mit.edu/data) -> precinct-level returns for U.S. Senate 2018 and U.S. House 2020.
-
-## 3. Look at it locally
-
-```bash
-python3 -m http.server 8000 --directory docs
-```
-
-Open http://localhost:8000. Stop the server with Ctrl+C (not Ctrl+Z).
-
-## 4. Update the live site on GitHub
-
-From the project folder, after copying in the new files:
-
-```bash
-git status                      # check: no raw/ CSVs or .venv/ listed
-git add -A
-git commit -m "Add hierarchical model, FDR checks, cross-race comparison, Senate 2020"
-git push
-```
-
-GitHub Pages refreshes within a couple of minutes. Re-run the pipeline and repeat these three commands whenever the data or settings change.
-
-## 5. eforensics comparison (2020 Senate)
-
-The **eforensics** tab compares our checks with Walter Mebane's eforensics model on the same
-2020 Senate data. It needs the ALARM Project's census-2020 files (folder `census-vest-2020`,
-one CSV per state) in `raw/`.
-
-```bash
-pip install -r requirements-eforensics.txt          # NumPyro + JAX (one time)
-
-# 1. census voting districts -> MEDSL-style files (Senate, President) + eforensics input
-python3 pipeline/alarm_convert.py --alarm-dir raw/census-vest-2020 --out-dir raw
-
-# 2. our checks on the same districts (President 2020 = cross-race companion)
-python3 pipeline/run_pipeline.py \
-  --input raw/alarm-senate-2020-vtd.csv \
-  --companion raw/alarm-president-2020-vtd.csv \
-  --dataset-id senate-2020-vtd \
-  --label "U.S. Senate 2020 - Census voting districts (ALARM/VEST)" \
-  --short-label "Senate 2020 (census districts)"
-
-# 3. eforensics on all states + real-count check + head-to-head simulations (about 40 minutes)
-python3 pipeline/run_eforensics.py --parts census real sim --resume
-```
-
-Step 3 also needs the Senate 2020 tab (`senate-2020`) to exist, for the real-count comparison.
-`--resume` reuses finished states from `raw/eforensics-cache/` if a run is interrupted.
-
-### Cross-check with the original R package (optional, NOT run for this project)
-
-The website uses a Python re-implementation of eforensics. **We did not run the authors' R package**,
-so no eforensics figure computed on the site comes from Mebane's own software, and our numbers are
-not the same statistics as his published analyses. The site says this on the eforensics and
-PA 2024 study pages. The R script below is kept for anyone who wants to do the cross-check.
-To check the re-implementation against the authors' R/JAGS code:
-
-1. Install R for macOS from https://cran.r-project.org/bin/macosx/ (pick the Apple-silicon or Intel build to match your Mac).
-2. Install JAGS: `brew install jags` (if you use Homebrew), or the JAGS `.pkg` from https://sourceforge.net/projects/mcmc-jags/.
-3. In R (open the R app, or type `R` in Terminal):
-   ```r
-   install.packages(c("devtools", "dplyr"))
-   devtools::install_github("DiogoFerrari/eforensics")
-   ```
-   (The package is also published as `UMeforensics/eforensics_public`.)
-4. From the project folder: `Rscript R/ef_crosscheck.R DE`. Small states (DE, AK, RI, NH) take minutes. Compare the printed share of districts with P(fraud) > 0.5 with the website's eforensics tab.
-
-The R package's argument conventions can differ between versions; lines that may need adjusting are marked `# <- check` in the script.
-
-## 6. Pennsylvania 2024 (the "PA 2024" and "PA 2024 House" tabs and the "PA 2024 study" page)
-
-Tests the project hypothesis on the 2024 presidential and U.S. House elections in Pennsylvania:
-turnout check, precinct history, campaign activity and spending, simulated elections with known
-truth, and a comparison with Mebane's published eforensics analysis.
-
-Files, all free, kept in `raw/pa-2024/` under exactly these names:
-
-| File | What it is | Where it comes from |
+| Step | Method | Effect |
 |---|---|---|
-| `pa2024_general_returns.txt` | 2024 General "Election Returns Precinct Data" | PA Department of State, [Election Data](https://www.pa.gov/agencies/dos/resources/voting-and-elections-resources/voting-and-election-statistics/election-data.html) |
-| `pa2024_voter_registration.txt` | 2024 General "Voter Registration Precinct Data" | same page |
-| `pa2024_vr_readme.txt` | column layout for the registration file | same page |
-| `pa_vtd_2020.zip` | Census 2020 voting districts, Pennsylvania (`tl_2020_42_vtd20.zip`) | U.S. Census Bureau TIGER/Line |
-| `oppexp24.zip`, `oppexp_header_file.csv` | FEC operating expenditures 2023-24 and column names | [FEC bulk data](https://www.fec.gov/data/browse-data/?tab=bulk-data) |
-| `cm24.zip` | FEC committee master file 2023-24 | same page |
-| `weball24.txt` | FEC candidate summary 2023-24 (unzipped `weball24.zip`) | same page |
+| Peer z-score | Precinct vs. comparable precincts in the same race, county and local election authority | Screens |
+| Hierarchical Bayesian model | Beta-binomial with partial pooling (county → district → dataset); posterior predictive p-values calibrated by simulation | Screens; works in small counties |
+| Multiple testing | Benjamini–Hochberg q-values | Rules out |
+| Empirical null | Efron's central-matching empirical null, tail-area false discovery rate | Rules out |
+| Clusters | More similar precincts nearby than chance allows | Rules out |
+| Cross-race | The same precinct in another race on the same ballot | Rules out shared patterns; flags unusual gaps |
+| History and campaigns (Pennsylvania study) | Robust within-county models with 2020 results, demographics, registration, then campaign exposure or spending | Rules out when \|z\| falls below 3 |
 
-It also uses `raw/census-vest-2020/pa_2020_vtd.csv` (the ALARM file from section 5).
+Signals checked include vote share, under-votes, voting mode, turnout (where registration is
+available) and the gap between two races on the same ballot.
 
-```bash
-pip install -r requirements.txt                 # adds the small "zipcodes" package
-pip install -r requirements-eforensics.txt      # only for step 4
+**Campaign exposure** is built from FEC operating-expenditure records of venue rentals by the two
+presidential campaigns and national party committees, located by ZIP code. Each venue is weighted by
+*e*^(−distance / 15 km). House races use each nominee's total FEC disbursements.
 
-# 1. state files -> one row per precinct (merges precincts split by district lines)
-python3 pipeline/pa_convert.py
+**eforensics** results computed on this site come from our own Python (NumPyro) re-implementation of
+the model in Ferrari, McAlister and Mebane (2018). **The authors' R package was not run**, so these
+are not the same statistics as Mebane's. Figures quoted from his Pennsylvania paper are labelled
+"as published". An unrun R cross-check script is kept in `R/ef_crosscheck.R`.
 
-# 2. location, 2020 history and campaign-event exposure for every precinct
-python3 pipeline/pa_features.py
+## Repository layout
 
-# 3. the "PA 2024" tab: President, with U.S. Senate as the cross-race companion and the turnout check
-python3 pipeline/run_pipeline.py \
-  --input raw/pa-2024/pa-2024-president.csv \
-  --companion raw/pa-2024/pa-2024-senate.csv \
-  --dataset-id pa-2024 \
-  --label "Pennsylvania 2024 - President (with turnout)" \
-  --short-label "PA 2024"
-
-# 4. optional: our eforensics re-implementation, five specifications (about 20 minutes; cached)
-python3 pipeline/pa_eforensics.py
-
-# 5. the "PA 2024 House" tab: all 17 House races, with President as the cross-race companion
-python3 pipeline/run_pipeline.py \
-  --input raw/pa-2024/pa-2024-house.csv \
-  --companion raw/pa-2024/pa-2024-president.csv \
-  --dataset-id pa-2024-house \
-  --label "Pennsylvania 2024 - U.S. House (with turnout)" \
-  --short-label "PA 2024 House"
-
-# 6. the "PA 2024 study" page: President, House spending, and simulated elections
-python3 pipeline/pa_study.py
-python3 pipeline/pa_house.py
-python3 pipeline/pa_sim.py          # about 40 minutes (8 eforensics fits, cached in raw/pa-2024/sim-cache/)
-                                    # add --skip-eforensics for a 10-second run of our checks only
+```
+docs/                 the website (served by GitHub Pages; no build step)
+docs/data/            all data the site reads, as JSON and CSV
+docs/data/pa-campaigns/   2020 → 2024 campaign graphs, their data, and the original 2020 PA files
+pipeline/             Python that builds everything in docs/data/
+R/                    optional eforensics cross-check with the authors' R package (not run)
+tests/                tests for the pipeline (python3 tests/test_pipeline.py)
+raw/                  downloaded source files (not committed, except where copied into docs/data)
 ```
 
-New tabs must be registered once: `python3 pipeline/register_dataset.py docs/data/pa-2024-house --short-label "PA 2024 House"`.
+## Rebuilding the results
 
-Each step prints what it did; steps 1 and 2 also write a report (`pa-2024-build-report.json`,
-`pa-2024-features-report.json`) and the list of campaign venues (`pa-2024-events.csv`) to `raw/pa-2024/`.
-`pa_study.py` works without step 4 (the eforensics re-run table is then left out); the page also
-works without `house.json` or `sim.json` (those sections are then left out).
+Requires Python 3.10+ and `pip install -r requirements.txt`. The eforensics steps also need
+`pip install -r requirements-eforensics.txt`. Source files go in `raw/` (see Data sources). The
+order is:
 
-What the study page reports and why:
+1. **MEDSL races:** `pipeline/run_pipeline.py --input <returns.csv> [--companion <other race.csv>] --dataset-id ...`
+2. **eforensics 2020:** `pipeline/alarm_convert.py`, then `run_pipeline.py` on the converted Senate
+   file, then `pipeline/run_eforensics.py --parts census real sim`.
+3. **Pennsylvania 2024:** in order,
+   - `pipeline/pa_convert.py`
+   - `pipeline/pa_features.py`
+   - `run_pipeline.py` for the President and House files
+   - `pipeline/pa_eforensics.py`
+   - `pipeline/pa_study.py`
+   - `pipeline/pa_house.py`
+   - `pipeline/pa_sim.py`
+4. **2020 → 2024 campaign graphs:** in order,
+   - `pipeline/pa_match_2020.py`
+   - `pipeline/pa_campaign_plots.py`
+   - `pipeline/pa_campaign_change_plots.py`
+   - `pipeline/pa_campaign_story.py`
 
-- **Turnout** = votes for President / registered voters. Precincts that report more votes than
-  registered voters are set aside. Nearly all such cases in the raw state file are pieces of split
-  precincts, which `pa_convert.py` merges.
-- **History check** and **campaign check**: extra rule-out checks used only in this study. A precinct
-  on the review list is explained when its z-score drops below 3 once its 2020 result, 2020 turnout,
-  population make-up and party registration (history), and then nearby campaign events (campaign), are in the model.
-- **Campaign activity** = venue rentals for events by the presidential campaigns and national party
-  committees in FEC records, located by ZIP code. Field offices, canvassing and advertising cannot be
-  located from these files.
-- **"Votes above expectation"** = votes for the statewide leader above what the model expects, summed
-  over the precincts that remain. This is the closest analogue in our approach to eforensics' "fraudulent votes".
-- **House races and spending** (`pa_house.py`): FEC total disbursements of each nominee's campaign. Spending
-  is district-wide, so it is compared across the 16 contested districts (how far each House candidate ran
-  from the same party's presidential candidate) and added as a precinct covariate for the rule-out check.
-- **Simulated elections** (`pa_sim.py`): clean elections drawn around each real precinct's history-model
-  expectation, with campaign effects of 0, 5 and 10 points near event venues, and one election with 180
-  precincts of planted fraud (ballot stuffing, vote switching, discarding ballots; 5, 10 and 20%). Each is
-  checked by our pipeline, our pipeline plus the study's rule-outs, and eforensics with and without
-  campaign covariates.
+Each script's header documents its inputs and outputs. Long runs (eforensics, simulations) cache
+their results under `raw/`.
 
-### Slideshow
+## Data sources
 
-`docs/slides.html` is a plain-language slideshow linked from the site's menu ("Slides"). Its PDF,
-`docs/slides/precinct-review-slides.pdf`, is made from the page with the browser's print-to-PDF; to
-remake it after editing the slides: `python3 pipeline/make_slides_pdf.py` (needs Playwright:
-`pip install playwright && python3 -m playwright install chromium`).
+**Election returns and registration**
 
-## Data sources and citations
+- MIT Election Data and Science Lab (MEDSL). *U.S. House Precinct-Level Returns 2018*; *U.S. Senate
+  Precinct-Level Returns 2018*; *U.S. Senate Precinct-Level Returns 2020*. Harvard Dataverse.
+  https://electionlab.mit.edu/data
+- Pennsylvania Department of State, Bureau of Commissions, Elections and Legislation.
+  - *2024 General Election: Election Returns Precinct Data* (extracted January 2025) and *Voter
+    Registration Precinct Data* (extracted December 23, 2024).
+  - *2020 General Election: Election Returns Precinct Data* (extracted October 6, 2021) and *Voter
+    Registration Precinct Data* (extracted May 7, 2021).
+  - https://www.pa.gov/agencies/dos/resources/voting-and-elections-resources/voting-and-election-statistics/election-data.html
+  - The 2020 files are republished unchanged in `docs/data/pa-campaigns/source-2020/`.
 
-- Pennsylvania Department of State. 2024 General Election, Election Returns Precinct Data (extracted January 2025) and Voter Registration Precinct Data (extracted December 23, 2024). https://www.pa.gov/agencies/dos/resources/voting-and-elections-resources/voting-and-election-statistics/election-data.html
-- Federal Election Commission. Bulk data, 2023-2024 election cycle: Operating Expenditures (`oppexp24`), Committee Master (`cm24`) and Candidate Summary (`weball24`). https://www.fec.gov/data/browse-data/?tab=bulk-data
-- U.S. Census Bureau. 2020 TIGER/Line Shapefiles: Voting Districts, Pennsylvania (`tl_2020_42_vtd20`).
-- Mebane, Walter R., Jr. 2025. "eforensics Analysis of the 2024 President Election in Pennsylvania." Version of June 2, 2025. University of Michigan. (Precinct data in that paper: Lilli McGregor, Election Truth Alliance.)
-- ZIP-code locations: the open-source `zipcodes` Python package.
+**Census geography and population**
 
-- MIT Election Data and Science Lab (MEDSL). U.S. House precinct-level returns 2018; U.S. Senate precinct-level returns 2018 and 2020. Harvard Dataverse. https://electionlab.mit.edu/data
-- Kenny, Christopher T., and Cory McCartan. ALARM Project, census-2020 (2020 Census data by voting district, with election results). CC BY-SA 4.0. https://github.com/alarm-redist/census-2020
-- Voting and Election Science Team (VEST). 2020 precinct-level election results. Harvard Dataverse. (Source of the election results in the ALARM files.)
-- U.S. Census Bureau. 2020 Census Redistricting Data (P.L. 94-171).
-- Mebane, Walter R., Jr. 2019. "eforensics: A Bayesian Implementation of A Positive Empirical Model of Election Frauds." Political Science 485 lecture, University of Michigan; Ferrari, Diogo, Kevin McAlister and Walter R. Mebane Jr. 2018. "Developments in Positive Empirical Models of Election Frauds: Dimensions and Decisions." Summer Meeting of the Political Methodology Society; Klimek, Peter, et al. 2012. "Statistical Detection of Systematic Election Irregularities." PNAS 109(41).
+- Kenny, Christopher T., and Cory McCartan. *census-2020*: 2020 Census data by voting district, with
+  election results. ALARM Project. https://github.com/alarm-redist/census-2020 (CC BY-SA 4.0)
+- Voting and Election Science Team (VEST). *2020 Precinct-Level Election Results*. Harvard Dataverse.
+  (Source of the election results in the ALARM files.)
+- U.S. Census Bureau. *2020 Census Redistricting Data (P.L. 94-171)*; *2020 TIGER/Line Shapefiles:
+  Voting Districts, Pennsylvania* (`tl_2020_42_vtd20`).
 
-## Known limits (also on the site)
+**Campaign activity and spending**
 
-- Clean elections for calibration are simulated from the pipeline's own model: this checks each step is calibrated, not that real precincts behave like the model.
-- Single-precinct shifts are hard to detect (about 20% for a 30-point shift in vote share; about 50% for a 30-point shift in turnout in the PA 2024 data). A short list is not proof that nothing happened.
-- Races with fewer than 10 assessable precincts are not assessed. Contests with only one major party, or two candidates from the same party, are skipped.
-- Precinct names must match across the two files for the cross-race check; the site reports the match rate. Precincts split between districts are skipped.
-- The turnout check runs only where registration counts are supplied (PA 2024). MEDSL files have none. Spatial-neighbour checks are not included.
-- PA 2024 campaign activity covers rented event venues only; precinct history comes from 2020 voting districts, so precincts redrawn since 2020 have none.
-- The eforensics comparison uses a Python re-implementation and census voting-age population as "eligible voters" (includes non-citizens). The authors' R package was not run, so these are not the same statistics as Mebane's; for Pennsylvania the site compares with his published figures. See the eforensics tab for its caveats.
-- FEC spending is known per district, not per precinct, so it cannot explain a single precinct that stands out from its own district.
-- Simulated elections follow our own assumptions about how clean elections, campaigns and fraud look.
+- Federal Election Commission. Bulk data, 2023–2024 cycle: Operating Expenditures (`oppexp24`),
+  Committee Master (`cm24`) and All Candidates summary (`weball24`).
+  https://www.fec.gov/data/browse-data/?tab=bulk-data
+- ZIP-code coordinates from the open-source [`zipcodes`](https://pypi.org/project/zipcodes/) Python package.
+
+**eforensics and related work**
+
+- Mebane, Walter R., Jr. 2025. "eforensics Analysis of the 2024 President Election in Pennsylvania."
+  Version of June 2, 2025. University of Michigan. (Precinct data in that paper: Lilli McGregor and
+  the Election Truth Alliance.)
+- Ferrari, Diogo, Kevin McAlister, and Walter R. Mebane Jr. 2018. "Developments in Positive Empirical
+  Models of Election Frauds: Dimensions and Decisions." Summer Meeting of the Society for Political
+  Methodology.
+- Klimek, Peter, Yuri Yegorov, Rudolf Hanel, and Stefan Thurner. 2012. "Statistical Detection of
+  Systematic Election Irregularities." *PNAS* 109(41): 16469–16473.
+- Johnson, Ethan. 2021. "Constraining Localized Vote Tampering in the 2020 US Presidential Election."
+  arXiv:2110.03661.
+
+**Statistical methods**
+
+- Benjamini, Yoav, and Yosef Hochberg. 1995. "Controlling the False Discovery Rate: A Practical and
+  Powerful Approach to Multiple Testing." *Journal of the Royal Statistical Society B* 57(1): 289–300.
+- Efron, Bradley. 2004. "Large-Scale Simultaneous Hypothesis Testing: The Choice of a Null
+  Hypothesis." *Journal of the American Statistical Association* 99(465): 96–104.
+
+## Limitations
+
+- **Single-precinct shifts are hard to detect.** Each race's *Reliability* view shows detection
+  rates. A short review list is not proof that nothing happened.
+- **The simulations rest on our own assumptions.** Clean elections, campaign effects and planted
+  fraud follow assumptions we chose. Calibration simulations test that each step is calibrated, not
+  that real precincts behave like the model.
+- **Campaign activity covers rented event venues only.** Field offices, canvassing, advertising and
+  outside groups cannot be located from FEC records. House spending is known per district, not per
+  precinct.
+- **Gaps in Pennsylvania precinct history.** History comes from 2020 voting districts, and precincts
+  redrawn since 2020 have none. In the 2020 → 2024 comparison, about 1% of registered voters are in
+  precincts that could not be linked across years.
+- **The turnout check needs registration counts.** It runs only where those are available
+  (Pennsylvania 2024). The eforensics 2020 comparison uses voting-age population, which includes
+  non-citizens.
+- **Our eforensics is a re-implementation.** It is not the authors' software, and its results are
+  not Mebane's statistics.
+
+## Credits
+
+**Ethan Fung** and **Leo Wylonis**
+
+Final project for **Political Science 101: Midterm Elections**, California Institute of Technology.<br>
+Instructor: **R. Michael Alvarez**, Flintridge Foundation Professor of Political and Computational
+Social Science.
+
+Election data courtesy of the MIT Election Data and Science Lab, the ALARM Project, the Voting and
+Election Science Team, the Pennsylvania Department of State, the U.S. Census Bureau and the Federal
+Election Commission. eforensics is the work of Walter R. Mebane Jr. and colleagues; all errors in our
+re-implementation are our own. Derived files built from the ALARM Project's census-2020 data are
+shared under the same CC BY-SA 4.0 licence.
