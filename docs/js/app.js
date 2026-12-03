@@ -148,7 +148,7 @@
     return '<div class="tags">' + Array.from(arguments).map((k) => '<span class="tag t-' + k + '" title="' + esc(TAG[k][1]) + '">' + esc(TAG[k][0]) + "</span>").join("") + "</div>";
   }
   function subnav(items, cur, base, label) {
-    return '<nav class="subnav" aria-label="' + esc(label) + '">' + items.map(([k, l]) => '<a href="' + base + (k === "results" ? "" : k) + '"' + (k === cur ? ' class="on" aria-current="page"' : "") + ">" + esc(l) + "</a>").join("") + "</nav>";
+    return '<nav class="subnav" aria-label="' + esc(label) + '">' + items.map(([k, l]) => '<a href="' + base + k + '"' + (k === cur ? ' class="on" aria-current="page"' : "") + ">" + esc(l) + "</a>").join("") + "</nav>";
   }
   function pager(items, cur, base) {
     const i = items.findIndex(([k]) => k === cur), prev = items[i - 1], next = items[i + 1];
