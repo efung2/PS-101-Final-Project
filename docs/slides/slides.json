@@ -1,0 +1,851 @@
+{
+ "deck": "PS 101 Final Project Slides",
+ "slides": [
+  {
+   "n": 1,
+   "title": "Can we flag election anomalies without crying fraud?",
+   "lines": [
+    {
+     "t": "Ethan Fung and Leo Wylonis",
+     "l": 0
+    },
+    {
+     "t": "PS 101 Final Project",
+     "l": 0
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 2,
+   "title": "Initial Goal",
+   "lines": [
+    {
+     "t": "We started with the main goal of flagging the risk of election fraud in real time while not overpredicting fraud and undermining trust in elections",
+     "l": 0
+    },
+    {
+     "t": "We sought out to do this by:",
+     "l": 0
+    },
+    {
+     "t": "1. building an interactive website web dashboard to analyze effects of different variables on election outcomes and analyze unusual results",
+     "l": 1
+    },
+    {
+     "t": "2. challenge the eforensics study and see if we could find data that when accounted for would be able to account for some of the “incremental fraud” described by Mebane",
+     "l": 1
+    },
+    {
+     "t": "This presentation will review mainly our analysis of various data sources; the website will demonstrate our fraud detection model",
+     "l": 0
+    }
+   ],
+   "links": [
+    {
+     "text": "Project website",
+     "url": "https://efung2.github.io/PS-101-Final-Project/index.html"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "title": "Hypothesis",
+   "lines": [
+    {
+     "t": "If we include data for proxies of campaign activity in our statistical fraud prediction model, some of the “fraudulent votes” will be explained by legitimate campaigning and thus the predicted number of fraudulent votes will be lower than in the eforensics study.",
+     "l": 0
+    },
+    {
+     "t": "D = F + C + ε",
+     "l": 0
+    },
+    {
+     "t": "Here we focus on the 2024 Pennsylvania presidential election as a case study; our tool generalizes our methodology to several other elections.",
+     "l": 0
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 4,
+   "title": "2024 PA Data Analyzed",
+   "lines": [
+    {
+     "t": "Attempted to find all possible data which could model campaign activity",
+     "l": 0
+    },
+    {
+     "t": "PA Department of State– Historical Election Data: main historical precinct-level election data",
+     "l": 0
+    },
+    {
+     "t": "PA 2024 Voter Registration Statistics: used for registration totals and precinct-size calculations",
+     "l": 0
+    },
+    {
+     "t": "Campaign advertising, events, and spending",
+     "l": 0
+    },
+    {
+     "t": "AdImpact campaign spending",
+     "l": 1
+    },
+    {
+     "t": "Wesleyan Media Project advertising",
+     "l": 1
+    },
+    {
+     "t": "FairVote campaign event locations",
+     "l": 1
+    },
+    {
+     "t": "FEC campaign expenditures",
+     "l": 1
+    },
+    {
+     "t": "No access received yet",
+     "l": 0
+    },
+    {
+     "t": "Whyard and Darr 2024 data on Harris and Trump PA field office locations",
+     "l": 1
+    },
+    {
+     "t": "More detailed spending data from AdImpact",
+     "l": 1
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 5,
+   "title": "Campaign Advertising in PA",
+   "lines": [
+    {
+     "t": "4 out of the top ten media markets in the nation in spending were entirely within Pennsylvania– incredible spending!",
+     "l": 0
+    },
+    {
+     "t": "Only 5 of the media markets we had spending data for, AdImpact has responded to our request for data but has yet to reply back with a quote.",
+     "l": 0
+    }
+   ],
+   "links": [
+    {
+     "text": "https://us5.com/dma",
+     "url": "https://us5.com/dma"
+    },
+    {
+     "text": "https://adimpact.com/blogs/blog/in-review-24-pennsylvania-saw-a-record-breaking-1-2b-in-election-ads",
+     "url": "https://adimpact.com/blogs/blog/in-review-24-pennsylvania-saw-a-record-breaking-1-2b-in-election-ads"
+    },
+    {
+     "text": "https://adimpact.com/blogs/blog/pennsylvania-prebooking-september-2024",
+     "url": "https://adimpact.com/blogs/blog/pennsylvania-prebooking-september-2024"
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "title": "Wesleyan Media Project",
+   "lines": [
+    {
+     "t": "Tracked political advertisement airings in media markets across the country, and classified them by candidate for the 2024 presidential election",
+     "l": 0
+    }
+   ],
+   "links": [
+    {
+     "text": "https://wesmedia.wesleyan.edu/Images/map_103124/map_103124.html",
+     "url": "https://wesmedia.wesleyan.edu/Images/map_103124/map_103124.html"
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "title": "Media Market Analysis",
+   "lines": [
+    {
+     "t": "Five media markets had data for both spending from AdImpact and partisan ad balance from Wesleyan Media Project– fortunately this covers the vast majority of the population of Pennsylvania",
+     "l": 0
+    },
+    {
+     "t": "Philadelphia",
+     "l": 1
+    },
+    {
+     "t": "Pittsburgh",
+     "l": 1
+    },
+    {
+     "t": "Harrisburg",
+     "l": 1
+    },
+    {
+     "t": "Wilkes Barre-Scranton",
+     "l": 1
+    },
+    {
+     "t": "Johnstown-Altoona",
+     "l": 1
+    },
+    {
+     "t": "Various plots based on this data are shown below.",
+     "l": 0
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 8,
+   "title": "Advertising and votes in five TV markets",
+   "lines": [
+    {
+     "t": "Strong correlation in both cases!",
+     "l": 0
+    },
+    {
+     "t": "No observed correlation between total ad airings and voter turnout!",
+     "l": 0
+    },
+    {
+     "t": "When looking at voter per registered republican, we see much less correlation (though still positive). This makes sense, since most of the variation in voting will be seen in party affiliation rather than impact of advertising.",
+     "l": 0
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 9,
+   "title": "Analysis of Wesleyan Data",
+   "lines": [
+    {
+     "t": "No observed positive correlation between overall TV airings and Wesleyan observed advertisements among DMAs",
+     "l": 0
+    },
+    {
+     "t": "Strong correlation observed in vote share for Trump and pro-Trump airings, same for Kamala.",
+     "l": 0
+    },
+    {
+     "t": "This may contribute to excess prediction of fraud. Our interpretation is not that these ads are a direct cause of the vote share for each candidate, it is that the advertisements are targeted specifically at candidates who will already vote for the candidate being advertised, which will raise vote share for winner, one of the specific metrics used to predict fraud by eforensics.",
+     "l": 1
+    },
+    {
+     "t": "Thus, tendency to advertise more to likely voters for a candidate might cause overprediction of fraud by using vote share for winner to predict stolen votes!",
+     "l": 1
+    },
+    {
+     "t": "Data is much more trustworthy in terms of share for each candidate than in terms of overall TV airings (seemed to have unreliable coverage of data across the country, but after selecting a sample of ads it is assumed that they conducted the study properly)",
+     "l": 0
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 10,
+   "title": "TV ad spending vs. Trump votes per registered Republican",
+   "lines": [
+    {
+     "t": "Both plots have high correlation with overall spending– means it is difficult explain voter turnout outcomes by party!",
+     "l": 0
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 11,
+   "title": "Analysis of AdImpact Campaign Spending",
+   "lines": [
+    {
+     "t": "In the plots analyzed, many of the expected correlations were found, however due to the small size of the datasets used it is difficult to assume this is more than noise",
+     "l": 0
+    },
+    {
+     "t": "The strongest result we can pull is that overall ad spending correlates with overall turnout. When applying this to vote share for each party, it is difficult to make a conclusion since the share of votes going to Trump correlates strongly with the overall spending for both candidates.",
+     "l": 0
+    },
+    {
+     "t": "Therefore, the spending data does not serve as a good dataset for us to use in our model, as the dataset is too small to draw conclusions from and appears to be independent from the media-market level voting outcomes.",
+     "l": 0
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 12,
+   "title": "FEC Campaign Expenditure Data",
+   "lines": [
+    {
+     "t": "Example entry: “C00703975|N|2024|M5|202405209648651055|23|F3P|SB|INLAND PRESS|DETROIT|MI|482161852|04/12/2024|2093.5|P2024|EVENT SUPPLIES|||||ORG|4052220241950367867|1785333|500195756||”",
+     "l": 0
+    },
+    {
+     "t": "Cleaned up:",
+     "l": 0
+    },
+    {
+     "t": "INLAND PRESS:\tThe vendor receiving payment",
+     "l": 1
+    },
+    {
+     "t": "DETROIT:\t\tThe vendor's reported mailing city",
+     "l": 1
+    },
+    {
+     "t": "MI:\t\tThe vendor's reported state",
+     "l": 1
+    },
+    {
+     "t": "482161852:\tThe vendor's reported ZIP+4",
+     "l": 1
+    },
+    {
+     "t": "04/12/2024:\tDate of the payment",
+     "l": 1
+    },
+    {
+     "t": "2093.5:\t\t$2,093.50 paid",
+     "l": 1
+    },
+    {
+     "t": "EVENT SUPPLIES:\tReported purpose of the payment",
+     "l": 1
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 13,
+   "title": "Issues with FEC Filings",
+   "lines": [
+    {
+     "t": "Comprehensive list of all purchases for any major campaign.",
+     "l": 0
+    },
+    {
+     "t": "As we learned in class, there are very small monetary thresholds for what has to be reported to the FEC",
+     "l": 1
+    },
+    {
+     "t": "However, some purchases are often difficult or impossible to trace back to specific campaign activity geographically.",
+     "l": 0
+    },
+    {
+     "t": "Example: Harris for President purchase",
+     "l": 0
+    },
+    {
+     "t": "Media Buying & Analytics LLC",
+     "l": 1
+    },
+    {
+     "t": "Atlanta, Georgia, Sep. 16, 2024",
+     "l": 1
+    },
+    {
+     "t": "Media buy & production",
+     "l": 1
+    },
+    {
+     "t": "$43,256,722.21",
+     "l": 1
+    },
+    {
+     "t": "This is national political advertising firm, meaning this filing gives us no data on actual geographic campaign activity!",
+     "l": 0
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 14,
+   "title": "What we can use from FEC Filings",
+   "lines": [
+    {
+     "t": "However, there is also a lot of great data!",
+     "l": 0
+    },
+    {
+     "t": "Example:",
+     "l": 0
+    },
+    {
+     "t": "Committee:\tHarris for President",
+     "l": 1
+    },
+    {
+     "t": "Recipient:\tCommunity College of Philadelphia",
+     "l": 1
+    },
+    {
+     "t": "Address:   \t1700 Spring Garden Street, Philadelphia",
+     "l": 1
+    },
+    {
+     "t": "Purpose: \tSite rental",
+     "l": 1
+    },
+    {
+     "t": "Amount: \t$1,750",
+     "l": 1
+    },
+    {
+     "t": "Payment date:\tNovember 26, 2024",
+     "l": 1
+    },
+    {
+     "t": "Found in the Philadelphia Inquirer that Kamala hosted a voter registration event at this exact location!",
+     "l": 0
+    },
+    {
+     "t": "Using Claude, we can filter the messy data to find probable campaign event locations ourselves, and incorporate this into fraud prediction.",
+     "l": 0
+    }
+   ],
+   "links": [
+    {
+     "text": "Philadelphia Inquirer: Harris voter-registration event at the Community College of Philadelphia (Sept. 17, 2024)",
+     "url": "https://www.inquirer.com/politics/election/kamala-harris-mayor-cherelle-parker-community-college-philadelphia-voter-registration-20240917.html"
+    }
+   ]
+  },
+  {
+   "n": 15,
+   "title": "Eforensics in PA",
+   "lines": [
+    {
+     "t": "“The exceptional counties are Philadelphia and Huntingdon.”",
+     "l": 0
+    },
+    {
+     "t": "Votebeat reported in September 2026 that Mebane revised his analysis in July 2026, changing the emphasis from Huntingdon to Bradford County, while retaining Philadelphia.",
+     "l": 0
+    },
+    {
+     "t": "The paper also identifies seven counties where its model assigns an extreme-fraud category to at least one precinct: Bedford, Butler, Franklin, Huntingdon, Northumberland, Venango, and Wyoming",
+     "l": 0
+    }
+   ],
+   "links": [
+    {
+     "text": "https://electiontruthalliance.org/wp-content/uploads/2025/06/Dr-Walter-Mebane-Jr_eforensics-Analysis-of-Pen.pdf",
+     "url": "https://electiontruthalliance.org/wp-content/uploads/2025/06/Dr-Walter-Mebane-Jr_eforensics-Analysis-of-Pen.pdf"
+    },
+    {
+     "text": "https://www.votebeat.org/national/2026/09/03/election-truth-alliance-walter-mebane-2024-election-fraud-model/",
+     "url": "https://www.votebeat.org/national/2026/09/03/election-truth-alliance-walter-mebane-2024-election-fraud-model/"
+    }
+   ]
+  },
+  {
+   "n": 16,
+   "title": "FairVote Campaign Event Location Data",
+   "lines": [
+    {
+     "t": "FairVote published a dataset on all of their known 2024 presidential campaign events between August 23 and November 4, 2024 nationwide",
+     "l": 0
+    },
+    {
+     "t": "62 PA events identified",
+     "l": 0
+    },
+    {
+     "t": "We want to find out if the counties which eforensics identifies as having especially high risk of fraud also had especially high numbers of campaign events (total, or for one specific candidate)!",
+     "l": 0
+    }
+   ],
+   "links": [
+    {
+     "text": "https://fairvote.org/presidential-campaign-events-in-2024",
+     "url": "https://fairvote.org/presidential-campaign-events-in-2024"
+    }
+   ]
+  },
+  {
+   "n": 17,
+   "title": "Campaign event intensity vs. turnout",
+   "lines": [
+    {
+     "t": "Low correlation.",
+     "l": 0
+    },
+    {
+     "t": "However, of the classified risky counties, there are three outliers in this plot in terms of turnout. One is Philadelphia, one is the county Trump was shot in, and one is Bedford, the county with the highest number of campaign events per person in the state!",
+     "l": 0
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 18,
+   "title": "Precinct Sizes",
+   "lines": [
+    {
+     "t": "Hypothesis– smaller precinct sizes will be classified as fraudulent at a higher rate due to higher susceptibility to noise",
+     "l": 0
+    },
+    {
+     "t": "Plotted average precinct size for each county",
+     "l": 0
+    },
+    {
+     "t": "Strongly skewed towards below average precinct size for the counties with “higher risk for fraud”",
+     "l": 0
+    },
+    {
+     "t": "Butler",
+     "l": 0
+    },
+    {
+     "t": "Philadelphia",
+     "l": 0
+    },
+    {
+     "t": "Huntingdon",
+     "l": 0
+    },
+    {
+     "t": "Bradford",
+     "l": 0
+    },
+    {
+     "t": "Every county not classified in the bottom ten has under 28,000 registered voters!",
+     "l": 0
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 19,
+   "title": "Philadelphia County",
+   "lines": [
+    {
+     "t": "Eforensics flagged 118 precincts out of Philadelphia County’s approximately 1703 total precincts within it’s “incremental fraud” category, and labled the county as one of the two “exceptional” counties.",
+     "l": 0
+    },
+    {
+     "t": "Rough metrics used to classify precincts as fraudulent:",
+     "l": 0
+    },
+    {
+     "t": "High vote share of winner  stolen votes: Can be instead explained by Philadelphia being the most urban county in PA causing the voting population to be unusually liberal!",
+     "l": 1
+    },
+    {
+     "t": "High turnout  manufactured votes: Can be instead explained by the precinct sizes in Philadelphia being unusually small, causing greater variation in the turnout among precincts and thus more high-turnout precincts!",
+     "l": 1
+    },
+    {
+     "t": "Mebane acknowledges that demographics and other non-fraudulent factors can cause abnormalities like this, but still classifies the county as one with the highest risk of fraud.",
+     "l": 0
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 20,
+   "title": "Conclusion",
+   "lines": [
+    {
+     "t": "Through our analysis of various 2024 PA presidential election campaign data sources, we found some promising explanations for abnormalities observed in the precinct and county level voting data which was used by eforensics.",
+     "l": 0
+    },
+    {
+     "t": "Some of the sources proved to be unreliable but others showed strong results which can explain things like why overall turnout would  be very high in certain precincts and why the share for a certain candidate would be very high, meaning it was not necessarily fraud like the eforensics model predicted.",
+     "l": 0
+    },
+    {
+     "t": "Due to the reliability (it is certified by the FEC) and size, we decided to stick with just the FEC campaign expenditures dataset for our statistical fraud prediction model, though the Wesleyan Media Project dataset, the FairVote campaign event locations, and the estimated precinct sizes all provide some evidence that legitimate campaign activity might have caused some of the predicted fraud by eforensics. Additionally we use historical voting data.",
+     "l": 0
+    }
+   ],
+   "links": []
+  },
+  {
+   "n": 21,
+   "title": "Sources",
+   "lines": [
+    {
+     "t": "1. Walter Mebane — eforensics Analysis of the 2024 President Election in Pennsylvania",
+     "l": 0
+    },
+    {
+     "t": "2. eforensics R Package — GitHub",
+     "l": 0
+    },
+    {
+     "t": "3. Pennsylvania Department of State — Historical Election Data",
+     "l": 0
+    },
+    {
+     "t": "Official 2024 precinct election results and voter-registration data",
+     "l": 1
+    },
+    {
+     "t": "4. Pennsylvania 2024 Voter Registration Statistics",
+     "l": 0
+    },
+    {
+     "t": "County registration totals used for turnout and precinct-size calculations",
+     "l": 1
+    },
+    {
+     "t": "5. MIT Election Lab — 2018 Precinct-Level Election Returns",
+     "l": 0
+    },
+    {
+     "t": "6. MIT Election Lab — 2018 Senate Precinct Returns",
+     "l": 0
+    },
+    {
+     "t": "7. MIT Election Lab — 2020 Senate Precinct Returns",
+     "l": 0
+    },
+    {
+     "t": "8. ALARM Project — Census 2020 and VEST Election Data",
+     "l": 0
+    },
+    {
+     "t": "Combined precinct demographics, geographic data, and historical elections",
+     "l": 1
+    },
+    {
+     "t": "9. U.S. Census Bureau — Pennsylvania 2020 Voting District Shapefiles",
+     "l": 0
+    },
+    {
+     "t": "Precinct boundaries and geographic matching",
+     "l": 1
+    }
+   ],
+   "links": [
+    {
+     "text": "Walter Mebane — eforensics Analysis of the 2024 President Election in Pennsylvania",
+     "url": "https://websites.umich.edu/~wmebane/PA2024.pdf"
+    },
+    {
+     "text": "eforensics R Package — GitHub",
+     "url": "https://github.com/UMeforensics/eforensics_public"
+    },
+    {
+     "text": "Pennsylvania Department of State — Historical Election Data",
+     "url": "https://www.pa.gov/agencies/dos/resources/voting-and-elections-resources/voting-and-election-statistics/election-data"
+    },
+    {
+     "text": "Pennsylvania 2024 Voter Registration Statistics",
+     "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/dos/resources/voting-and-elections/voting-and-election-statistics/voter-registration-statistics/2024%20Election%20Nov..pdf"
+    },
+    {
+     "text": "MIT Election Lab — 2018 Precinct-Level Election Returns",
+     "url": "https://github.com/MEDSL/2018-elections-official"
+    },
+    {
+     "text": "MIT Election Lab — 2018 Senate Precinct Returns",
+     "url": "https://doi.org/10.7910/DVN/DGNAFS"
+    },
+    {
+     "text": "MIT Election Lab — 2020 Senate Precinct Returns",
+     "url": "https://doi.org/10.7910/DVN/ER9XTV"
+    },
+    {
+     "text": "ALARM Project — Census 2020 and VEST Election Data",
+     "url": "https://github.com/alarm-redist/census-2020"
+    },
+    {
+     "text": "U.S. Census Bureau — Pennsylvania 2020 Voting District Shapefiles",
+     "url": "https://www2.census.gov/geo/tiger/TIGER2020PL/LAYER/VTD/2020/tl_2020_42_vtd20.zip"
+    }
+   ]
+  },
+  {
+   "n": 22,
+   "title": "Sources",
+   "lines": [
+    {
+     "t": "10. AdImpact — Pennsylvania Saw a Record-Breaking $1.2B in Election Ads",
+     "l": 0
+    },
+    {
+     "t": "Main source for advertising spending graphs",
+     "l": 1
+    },
+    {
+     "t": "11. AdImpact — The Keystone State Set to See $316M in Future Reservations",
+     "l": 0
+    },
+    {
+     "t": "12. Wesleyan Media Project — More Than $4.5 Billion in Ad Spending This Cycle",
+     "l": 0
+    },
+    {
+     "t": "Main source for ad-balance graphs",
+     "l": 1
+    },
+    {
+     "t": "13. Wesleyan Media Project — October 31, 2024 Interactive Advertising Map",
+     "l": 0
+    },
+    {
+     "t": "Market-level Harris and Trump advertising counts used to calculate partisan ad balance",
+     "l": 1
+    },
+    {
+     "t": "14. FairVote — Presidential Campaign Events in 2024",
+     "l": 0
+    },
+    {
+     "t": "Dates and locations of Harris, Trump, Walz, and Vance campaign events",
+     "l": 1
+    },
+    {
+     "t": "15. FairVote — Complete 2024 Presidential Campaign Events Spreadsheet",
+     "l": 0
+    },
+    {
+     "t": "Original spreadsheet from which we extracted all 62 Pennsylvania events",
+     "l": 1
+    },
+    {
+     "t": "16. Federal Election Commission — Bulk Campaign Finance Data",
+     "l": 0
+    },
+    {
+     "t": "Campaign financial disclosures used to identify paid event venues",
+     "l": 1
+    },
+    {
+     "t": "17. FEC — 2023–2024 Operating Expenditures (oppexp24)",
+     "l": 0
+    },
+    {
+     "t": "Individual campaign expenditure transactions, purposes, amounts, and recipient addresses",
+     "l": 1
+    },
+    {
+     "t": "18. FEC — 2023–2024 Committee Master File (cm24)",
+     "l": 0
+    },
+    {
+     "t": "Identifies the campaigns and political committees making payments",
+     "l": 1
+    },
+    {
+     "t": "19. Python zipcodes Package",
+     "l": 0
+    },
+    {
+     "t": "ZIP-code geographic information used to approximate FEC venue locations",
+     "l": 1
+    }
+   ],
+   "links": [
+    {
+     "text": "AdImpact — Pennsylvania Saw a Record-Breaking $1.2B in Election Ads",
+     "url": "https://adimpact.com/blogs/blog/in-review-24-pennsylvania-saw-a-record-breaking-1-2b-in-election-ads"
+    },
+    {
+     "text": "AdImpact — The Keystone State Set to See $316M in Future Reservations",
+     "url": "https://adimpact.com/blogs/blog/pennsylvania-prebooking-september-2024"
+    },
+    {
+     "text": "Wesleyan Media Project — More Than $4.5 Billion in Ad Spending This Cycle",
+     "url": "https://mediaproject.wesleyan.edu/releases-103124/"
+    },
+    {
+     "text": "Wesleyan Media Project — October 31, 2024 Interactive Advertising Map",
+     "url": "https://wesmedia.wesleyan.edu/Images/map_103124/map_103124.html"
+    },
+    {
+     "text": "FairVote — Presidential Campaign Events in 2024",
+     "url": "https://fairvote.org/presidential-campaign-events-in-2024/"
+    },
+    {
+     "text": "FairVote — Complete 2024 Presidential Campaign Events Spreadsheet",
+     "url": "https://docs.google.com/spreadsheets/d/17iVQF3ieMhPIRZOf89imN7p3YeEb4c0u7iwX_wI0ZT8/edit?gid=0"
+    },
+    {
+     "text": "Federal Election Commission — Bulk Campaign Finance Data",
+     "url": "https://www.fec.gov/data/browse-data/?tab=bulk-data"
+    },
+    {
+     "text": "FEC — 2023–2024 Operating Expenditures (oppexp24)",
+     "url": "https://www.fec.gov/files/bulk-downloads/2024/oppexp24.zip"
+    },
+    {
+     "text": "FEC — 2023–2024 Committee Master File (cm24)",
+     "url": "https://www.fec.gov/files/bulk-downloads/2024/cm24.zip"
+    },
+    {
+     "text": "Python zipcodes Package",
+     "url": "https://pypi.org/project/zipcodes/"
+    }
+   ]
+  },
+  {
+   "n": 23,
+   "title": "Sources (Not used but examined)",
+   "lines": [
+    {
+     "t": "20. Whyard & Darr (2025) — Breaking New Ground: Field Office Strategies in the 2024 Presidential Election",
+     "l": 0
+    },
+    {
+     "t": "21. Election Truth Alliance — Mebane Pennsylvania Working Paper and Data",
+     "l": 0
+    },
+    {
+     "t": "22. University of Florida Election Lab — Pennsylvania Data Archive",
+     "l": 0
+    },
+    {
+     "t": "23. Redistricting Data Hub — Pennsylvania 2024 Precinct Results and Boundaries",
+     "l": 0
+    },
+    {
+     "t": "24. U.S. Census Bureau — American Community Survey",
+     "l": 0
+    },
+    {
+     "t": "25. AdImpact — 2023–2024 Election Cycle in Review",
+     "l": 0
+    },
+    {
+     "t": "26. Wesleyan Media Project — Research Data Access",
+     "l": 0
+    }
+   ],
+   "links": [
+    {
+     "text": "Whyard & Darr (2025) — Breaking New Ground: Field Office Strategies in the 2024 Presidential Election",
+     "url": "https://onlinelibrary.wiley.com/doi/10.1111/psq.70004"
+    },
+    {
+     "text": "Election Truth Alliance — Mebane Pennsylvania Working Paper and Data",
+     "url": "https://electiontruthalliance.org/pennsylvania-working-paper-dr-walter-mebane/"
+    },
+    {
+     "text": "University of Florida Election Lab — Pennsylvania Data Archive",
+     "url": "https://election.lab.ufl.edu/data-archive/pennsylvania/"
+    },
+    {
+     "text": "Redistricting Data Hub — Pennsylvania 2024 Precinct Results and Boundaries",
+     "url": "https://redistrictingdatahub.org/dataset/pennsylvania-2024-general-election-precinct-level-results-and-boundaries/"
+    },
+    {
+     "text": "U.S. Census Bureau — American Community Survey",
+     "url": "https://www.census.gov/data/developers/data-sets/acs-5year/2023.html"
+    },
+    {
+     "text": "AdImpact — 2023–2024 Election Cycle in Review",
+     "url": "https://go.adimpact.com/hubfs/Reports/Political%202024/AdImpact_Cycle%20in%20Review_2023-2024.pdf"
+    },
+    {
+     "text": "Wesleyan Media Project — Research Data Access",
+     "url": "https://mediaproject.wesleyan.edu/dataaccess/"
+    }
+   ]
+  }
+ ]
+}

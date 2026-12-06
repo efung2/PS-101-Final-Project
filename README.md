@@ -32,7 +32,7 @@ election. For that race Mebane's published eforensics analysis estimated more th
 | Clean simulated election, no fraud at all | 4,391 precincts flagged | 1 precinct flagged |
 | 180 planted frauds of known type and size | 112 caught, 4,493 false alarms | 20 caught, 3 false alarms |
 
-- **H1 is supported, but not for the reason we expected.** Each precinct's own history did the
+- **H1 is partly supported.** Far fewer votes are called into question, but each precinct's own history did the
   explaining: its 2020 result and turnout, population make-up and party registration. Campaign events
   added almost nothing.
 - **Campaign events did not line up with higher turnout.**
@@ -41,6 +41,10 @@ election. For that race Mebane's published eforensics analysis estimated more th
   - When precincts are compared only with others in the same county, the link is close to zero
     (rank correlation about −0.05).
   - The strong raw correlations in 2024 mostly reflect urban geography.
+- **Our presentation's campaign data points the same way.** In five TV markets, each side's ad share
+  tracked its own vote share (r = +0.75 Harris, +0.70 Trump), consistent with ads aimed at existing
+  supporters. Seven of the nine counties eforensics singles out have smaller-than-average precincts,
+  which swing more by chance.
 - **H2 is supported.** Neither method reliably caught small planted fraud. eforensics catches more
   of it, but buries the catches among thousands of false alarms.
 
@@ -49,11 +53,12 @@ election. For that race Mebane's published eforensics analysis estimated more th
 | Tab | What it holds |
 |---|---|
 | **Start here** | How to use the site, and which pages rest on raw data, our checks, eforensics or simulated fraud. |
+| **Final results** | Every finding on one page: the verdict on each hypothesis, the model and simulation results, and the advertising, FEC, FairVote and precinct-size findings from our presentation. |
 | **Results by race** | Every race we processed: PA 2024 President, PA 2024 House, House 2018, Senate 2018, Senate 2020 and Senate 2020 on Census voting districts. Each race has three views. *Summary* has the screening funnel and review queue. *Explore precincts* plots every precinct against its peers. *Reliability* tests the checks on simulated elections. |
 | **Pennsylvania 2024** | The main study, in six sections: Summary · Campaigns & turnout (including the 2020 → 2024 graphs) · House & spending · Simulated fraud · eforensics re-run · Precincts & data. |
 | **eforensics 2020** | eforensics and our checks on the same 73,678 Census voting districts (2020 U.S. Senate, 30 states), plus a simulation with known truth. |
 | **Method & sources** | Each step of our checks, and full data citations. |
-| **Slides** | A plain-language summary deck. |
+| **Slides** | Our class presentation (23 slides) on the data sources we examined and our method, viewable on the page and downloadable as PowerPoint or PDF. |
 
 Each section is labelled with the kind of evidence it uses:
 
@@ -96,6 +101,7 @@ are not the same statistics as Mebane's. Figures quoted from his Pennsylvania pa
 docs/                 the website (served by GitHub Pages; no build step)
 docs/data/            all data the site reads, as JSON and CSV
 docs/data/pa-campaigns/   2020 → 2024 campaign graphs, their data, and the original 2020 PA files
+docs/slides/           the class presentation (.pptx, .pdf) and the images used by the slide viewer
 pipeline/             Python that builds everything in docs/data/
 R/                    optional eforensics cross-check with the authors' R package (not run)
 tests/                tests for the pipeline (python3 tests/test_pipeline.py)
@@ -158,6 +164,20 @@ their results under `raw/`.
   Committee Master (`cm24`) and All Candidates summary (`weball24`).
   https://www.fec.gov/data/browse-data/?tab=bulk-data
 - ZIP-code coordinates from the open-source [`zipcodes`](https://pypi.org/project/zipcodes/) Python package.
+
+**Campaign data from our presentation** (advertising, events and precinct-size findings; not part of the model)
+
+- AdImpact. 2024. "In Review: '24 Pennsylvania Saw a Record-Breaking $1.2B in Election Ads" and "The
+  Keystone State Set to See $316M in Future Reservations." https://adimpact.com
+- Wesleyan Media Project. 2024. "More Than $4.5 Billion in Ad Spending This Cycle" and the October 31,
+  2024 interactive advertising map. https://mediaproject.wesleyan.edu/releases-103124/
+- FairVote. 2024. "Presidential Campaign Events in 2024."
+  https://fairvote.org/presidential-campaign-events-in-2024/
+- Pennsylvania Department of State. 2024. *Voter Registration Statistics, November 2024 Election.*
+- Votebeat. September 3, 2026. Report on Mebane's July 2026 revision of his Pennsylvania analysis.
+- Whyard and Darr. 2025. "Breaking New Ground: Field Office Strategies in the 2024 Presidential
+  Election." *Presidential Studies Quarterly*. https://doi.org/10.1111/psq.70004 (examined; data
+  requested but not received)
 
 **eforensics and related work**
 

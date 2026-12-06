@@ -204,3 +204,24 @@ svg text.sm { font-size: 10.5px; fill: var(--ink3); }
   .top { position: static; }
 }
 #sources { scroll-margin-top: 130px; }
+
+/* ---- final results */
+.verdict p { font-size: 14.5px; color: var(--ink2); margin: 8px 0 0; }
+.verdict p b { color: var(--ink); }
+.vh { display: flex; align-items: center; gap: 10px; }
+.vtag { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.vtag.yes { color: var(--s1); background: var(--s1-soft); border-color: transparent; }
+.vtag.part { color: var(--flag); background: var(--flag-soft); border-color: transparent; }
+.finding { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 16px 0; border-top: 1px solid var(--line); }
+.finding:first-of-type { border-top: 0; padding-top: 6px; }
+.finding h3 { margin: 2px 0 6px; font-size: 16px; }
+.finding p { margin: 6px 0 0; font-size: 14.5px; color: var(--ink2); max-width: 860px; }
+.finding .tags { margin: 0 0 2px; }
+.finding .src { font-size: 12.5px; color: var(--ink3); }
+.fn { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--s1-soft); color: var(--s1); font-weight: 700; font-size: 14px; }
+.digs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.digs a { display: block; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; text-decoration: none; background: var(--surface); }
+.digs a:hover { border-color: var(--s1); }
+.digs b { display: block; color: var(--ink); font-size: 14.5px; }
+.digs span { display: block; color: var(--ink3); font-size: 13px; margin-top: 2px; }
+.more-link { font-weight: 600; text-decoration: none; }

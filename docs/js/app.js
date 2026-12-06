@@ -111,7 +111,7 @@
     const parts = (location.hash.replace(/^#\/?/, "") || "start").split("/");
     const view = parts[0] === "overview" ? "results" : parts[0];
     const RES = view === "results" || view === "explore" || view === "reliability";
-    const navKey = RES ? "results" : ["pa2024", "eforensics", "method"].includes(view) ? view : "start";
+    const navKey = RES ? "results" : ["findings", "pa2024", "eforensics", "method"].includes(view) ? view : "start";
     document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === navKey));
     $("#tabsrow").hidden = !RES;
     try {
@@ -130,6 +130,7 @@
       else if (view === "reliability") renderReliability();
       else if (view === "method") { renderMethod(); if (parts[1] === "sources") { const el = $("#sources"); if (el) { el.scrollIntoView(); keep = true; } } }
       else if (view === "results") renderOverview();
+      else if (view === "findings") await renderFindings();
       else await renderStart();
     } catch (e) {
       app.innerHTML = '<div class="panel"><h2>Could not load this page</h2><p class="muted">' + esc(e.message) + "</p></div>";
@@ -173,6 +174,99 @@
       '<div class="racenote">' + tags.apply(null, info.t) + "<p><b>" + esc(d.short) + ":</b> " + esc(info.what) + " " + fmt(d.precincts) + " precincts" + (d.states > 1 ? " in " + fmt(d.states) + " states" : "") + "." + (info.more ? " " + info.more : "") + "</p></div>";
   }
 
+  /* ---------------------------------------------------------------- final results */
+  async function renderFindings() {
+    const J = async (p) => { try { return await getJSON(p); } catch (e) { return null; } };
+    const [D, SM, HS, CP, EF] = await Promise.all([J("data/pa-2024-study/study.json"), J("data/pa-2024-study/sim.json"), J("data/pa-2024-study/house.json"),
+      J("data/pa-campaigns/campaign.json"), J("data/eforensics-senate-2020/comparison.json")]);
+    if (!D || !SM) { app.innerHTML = '<div class="panel"><h2>Could not load the results</h2></div>'; return; }
+    const M = D.mebane, st = {}; D.ours.stages.forEach((s) => (st[s.key] = s));
+    const sc = (k) => SM.scenarios.find((s) => s.key === k), c0 = sc("clean_none"), fr = sc("fraud");
+    const ef = [Math.round(M.table3.fraud_votes), Math.round(M.table2.fraud_votes)];
+    const phlLeft = D.review.filter((r) => r.county === "Philadelphia" && r.remains_after_campaign).length;
+    const r2 = (x) => (x < 0 ? "−" : "+") + Math.abs(x).toFixed(2);
+    const slide = (a, b) => '<a href="slides.html#' + a + '">' + (b ? "slides " + a + "–" + b : "slide " + a) + "</a>";
+    const F = (n, title, t, body, src) => '<div class="finding"><div class="fn">' + n + '</div><div><h3>' + title + "</h3>" + tags.apply(null, t) + body + '<p class="src">' + src + "</p></div></div>";
+
+    let h = "<h1>Final results</h1>" +
+      "<p class='lead'>Everything we found, on one page. Our <a href=\"slides.html\">slides</a> walk through the data sources and method; this page brings together the results from the website's model, the simulations and the campaign data we examined.</p>";
+
+    h += '<div class="grid2">' +
+      '<div class="panel verdict"><div class="vh"><span class="hb">H1</span><span class="vtag part">Partly supported</span></div>' +
+      "<p><b>Hypothesis:</b> accounting for legitimate campaign activity explains some of eforensics' \"fraudulent votes\", so predicted fraud is lower.</p>" +
+      "<p><b>Result:</b> the votes called into question fell from " + fmt(ef[0]) + "–" + fmt(ef[1]) + " to about " + fmt(Math.round(st.campaign.votes_above)) + ". But it was each precinct's own <b>history</b> (its 2020 result and turnout, population and registration) that did the explaining. Campaign events, measured from FEC records, added almost nothing.</p></div>" +
+      '<div class="panel verdict"><div class="vh"><span class="hb">H2</span><span class="vtag yes">Supported</span></div>' +
+      "<p><b>Hypothesis:</b> even a better model can only point to places worth checking; small fraud in a single precinct stays hard to identify.</p>" +
+      "<p><b>Result:</b> in a simulated election with " + fr.planted + " planted frauds, our checks caught " + fr.ours.caught + " with " + fr.ours.false + " false alarms. eforensics caught " + fmt(fr.eforensics.caught) + " but also flagged " + fmt(fr.eforensics.false) + " clean precincts. Neither found small frauds reliably.</p></div></div>";
+
+    h += '<div class="panel"><h2>The numbers in brief</h2><div class="kv">' +
+      "<div><div class='k'>eforensics, as published</div><div class='v hot'>" + fmt(ef[0]) + "–" + fmt(ef[1]) + "</div><div class='n'>\"fraudulent\" votes in PA 2024 (Mebane 2025); the margin was " + fmt(M.margin) + "</div></div>" +
+      "<div><div class='k'>Our checks</div><div class='v'>" + fmt(Math.round(st.campaign.votes_above)) + "</div><div class='n'>leader votes above expectation, in " + fmt(st.campaign.precincts) + " precincts</div></div>" +
+      "<div><div class='k'>Clean simulated election</div><div class='v'>" + fmt(c0.eforensics.flag) + " <span class='vs2'>vs</span> " + fmt(c0.ours.flag) + "</div><div class='n'>precincts flagged by eforensics vs our checks, with no fraud at all</div></div>" +
+      "<div><div class='k'>" + fr.planted + " planted frauds</div><div class='v'>" + fmt(fr.eforensics.caught) + " <span class='vs2'>vs</span> " + fmt(fr.ours.caught) + "</div><div class='n'>caught by eforensics (" + fmt(fr.eforensics.false) + " false alarms) vs ours (" + fr.ours.false + " false alarms)</div></div>" +
+      "</div></div>";
+
+    h += '<div class="panel"><h2>Finding by finding</h2>';
+    h += F(1, "Far fewer votes are called into question", ["ours", "ef"],
+      "<p>eforensics put " + fmt(M.table3.fraud_precincts) + "–" + fmt(M.table2.fraud_precincts) + " of Pennsylvania's precincts in a fraud class and estimated " + fmt(ef[0]) + "–" + fmt(ef[1]) + " \"fraudulent\" votes, larger than the " + fmt(M.margin) + "-vote margin. Our checks left " + fmt(st.pipeline.precincts) + " precincts after the standard steps and " + fmt(st.campaign.precincts) + " after accounting for history and campaign activity, with about " + fmt(Math.round(st.campaign.votes_above)) + " leader votes above expectation. These are leads for checking records, not evidence of fraud.</p>",
+      'Website: <a href="#/pa2024/summary">Pennsylvania 2024 → Summary</a>');
+    h += F(2, "Precinct history, not campaigning, did the explaining", ["ours"],
+      "<p>Adding each precinct's history removed " + (st.pipeline.precincts - st.history.precincts) + " of the " + fmt(st.pipeline.precincts) + " precincts (" + fmt(st.pipeline.precincts) + " → " + fmt(st.history.precincts) + "). Adding nearby campaign events on top changed nothing (" + fmt(st.history.precincts) + " → " + fmt(st.campaign.precincts) + "). A place that always votes a certain way is not suspicious for doing so again.</p>",
+      'Website: <a href="#/pa2024/campaigns">Campaigns &amp; turnout → Step 4</a>');
+    if (CP) {
+      const L = CP.levels_2024, C = CP.change;
+      h += F(3, "Campaign events did not line up with extra turnout", ["data"],
+        "<p>In 2024, Harris did better where Democrats held events (precinct rank correlation " + r2(L.dem.precinct_rho) + ") and Trump worse where Republicans did (" + r2(L.rep.precinct_rho) + "). That reflects geography: events cluster in cities. Comparing each precinct with itself in 2020, statewide turnout changed by " + sg(C.statewide.all, 2) + " points, and it rose <i>less</i> where campaigns held more events (" + r2(C.all.precinct_rho) + "). Within the same county the link is close to zero (" + r2(C.within_county_precinct_rho.all) + ").</p>",
+        'Website: <a href="#/pa2024/campaigns">Pennsylvania 2024 → Campaigns &amp; turnout</a>');
+    }
+    h += F(4, "TV ads follow each side's supporters", ["data"],
+      "<p>In the five TV markets with both AdImpact spending and Wesleyan Media Project ad counts (Philadelphia, Pittsburgh, Harrisburg, Wilkes-Barre–Scranton and Johnstown–Altoona), a market's balance of pro-Harris ads tracked Harris votes per registered voter (r = +0.75), and pro-Trump ads tracked Trump votes (r = +0.70). Against Trump votes per registered <i>Republican</i> the link nearly vanishes (r = +0.08), and total ad airings showed no relation to turnout.</p>" +
+      "<p>Our reading: campaigns aim ads at people already likely to vote for them. That raises the leader's vote share, the same signal eforensics treats as \"stolen votes\". With only five markets this is suggestive, not proof, so ad data was left out of the model.</p>",
+      "Slides: " + slide(5, 11));
+    h += F(5, "FEC records give usable event locations", ["data"],
+      "<p>Most large FEC payments (such as a $43.3 million media buy paid to a firm in Atlanta) say nothing about where campaigning happened. But venue rentals do: a $1,750 Harris campaign site rental at the Community College of Philadelphia matches a voter-registration event reported by the <i>Philadelphia Inquirer</i>. Because FEC filings are official and cover the whole state, they became the campaign data in our model (79 venues).</p>",
+      "Slides: " + slide(12, 14) + ' · Website: <a href="#/pa2024/campaigns">Campaigns &amp; turnout</a>');
+    h += F(6, "Campaign event counts barely relate to county turnout", ["data"],
+      "<p>FairVote's list of 62 Pennsylvania campaign events (August 23 – November 4, 2024) shows little relation between events per registered voter and turnout across counties. Among the counties eforensics singles out, three stand out: Philadelphia (low turnout), Butler (where Trump was shot at a July 2024 rally) and Bedford (the most events per person in the state).</p>",
+      "Slides: " + slide(16, 17));
+    h += F(7, "Counties with small precincts look riskier", ["data"],
+      "<p>Seven of the nine counties eforensics singles out have smaller precincts than the state average of 1,003 registered voters: Huntingdon (495), Bradford (644), Philadelphia (656), Wyoming (658), Venango (756), Northumberland (771) and Bedford (845). Only Butler (1,518) and Franklin (1,438) are above average. Small precincts swing more by chance, so more of them look extreme to a model that hunts for unusual turnout and vote shares.</p>",
+      "Slides: " + slide(18));
+    h += F(8, "Philadelphia's \"fraud\" has ordinary explanations", ["ef", "ours", "data"],
+      "<p>eforensics placed 118 of Philadelphia's roughly 1,700 precincts (about 7%) in its incremental-fraud class, estimating about 8,300 manufactured and 14,400 stolen votes (Mebane 2025, p. 10). Both signals have plain explanations: a very high leader share in the state's most urban, most Democratic county, and a wide spread of turnout among unusually small precincts. Mebane himself says only some of these may stem from malevolent distortions. After our checks, " + (phlLeft === 1 ? "one Philadelphia precinct remains" : phlLeft + " Philadelphia precincts remain") + " on the review list.</p>",
+      "Slides: " + slide(15) + ", " + slide(19) + ' · Website: <a href="#/pa2024/data">Precincts &amp; data</a>');
+    if (HS && HS.between) {
+      const b = HS.between.spending_only;
+      h += F(9, "In the House races, spending explains little", ["data", "ours"],
+        "<p>Across " + HS.between.n + " contested districts, doubling a Democrat's spending relative to the Republican moved the House-versus-Harris gap by " + sg(b.slope_per_doubling, 2) + " points (± " + b.se_per_doubling.toFixed(2) + "; R² " + b.r2.toFixed(2) + "). Unusual House precincts went from " + HS.stages.pipeline + " to " + HS.stages.history + " after history and " + HS.stages.spending + " after spending.</p>",
+        'Website: <a href="#/pa2024/house">Pennsylvania 2024 → House &amp; spending</a>');
+    }
+    if (EF && EF.census) {
+      const T = EF.census.totals, g = EF.sim && EF.sim.scenarios ? EF.sim.scenarios.find((s) => s.planted === 0) : null;
+      h += F(10, "The same pattern nationally", ["ours", "ef", "sim"],
+        "<p>On " + fmt(T.units) + " Census voting districts in " + T.states + " states (2020 U.S. Senate), our version of eforensics put " + fmt(T.flag_05) + " (" + Math.round(100 * T.flag_05 / T.units) + "%) in a fraud class; our checks left " + T.ours_remain + ", and only " + T.ef05_and_ours_remain + " of those overlap." +
+        (g ? " In a simulated Georgia election with no fraud, eforensics flagged " + fmt(g.eforensics.flag_05) + " of " + fmt(g.units) + " districts and our checks " + g.ours.remain + "." : "") + "</p>",
+        'Website: <a href="#/eforensics">eforensics 2020</a>');
+    }
+    h += "</div>";
+
+    h += '<div class="callout"><b>What this means.</b> eforensics\' fraud classes pick up ordinary features of elections: partisan geography, turnout that differs from place to place, small precincts and campaigns targeting their own supporters. Its vote totals should not be read as estimates of fraud. Comparing each precinct with similar precincts and with its own history gives a short list that officials could actually check. Neither approach can prove fraud, or its absence; canvasses, audits and recounts do that.</div>';
+
+    h += '<div class="panel"><h2>Limits and next steps</h2><ul class="tight muted">' +
+      "<li><b>Campaign data is partial.</b> FEC venue rentals miss canvassing, field offices and outside groups. Field-office locations (Whyard and Darr 2025) and detailed AdImpact data were requested but not received; ad data covers only five TV markets.</li>" +
+      "<li><b>Our eforensics is a re-implementation.</b> We did not run the authors' R package, and some of our eforensics runs did not fully converge, so its figures are not Mebane's statistics.</li>" +
+      "<li><b>Simulations rest on our assumptions</b> about clean elections, campaign effects and how fraud is committed.</li>" +
+      "<li><b>Next steps:</b> run the authors' R package; add field-office and market-level ad data; repeat the 2020 → 2024 comparison in other states; and test Mebane's July 2026 revision, which shifted emphasis from Huntingdon to Bradford County (" + slide(15) + ").</li></ul></div>";
+
+    h += '<div class="panel"><h2>Where to dig deeper</h2><div class="digs">' +
+      '<a href="#/pa2024"><b>Pennsylvania 2024</b><span>The full study, section by section</span></a>' +
+      '<a href="#/pa2024/sims"><b>Simulated fraud</b><span>Every scenario, type and size</span></a>' +
+      '<a href="#/results"><b>Results by race</b><span>Any race, any precinct</span></a>' +
+      '<a href="slides.html"><b>Slides</b><span>Data sources and method</span></a>' +
+      '<a href="#/method/sources"><b>Sources</b><span>Every dataset and paper</span></a></div></div>';
+    app.innerHTML = h;
+  }
+
   /* ---------------------------------------------------------------- start here */
   async function renderStart() {
     let D = null, SM = null;
@@ -195,16 +289,17 @@
         "<div><div class='k'>eforensics, as published (Mebane 2025)</div><div class='v hot'>" + fmt(Math.round(M.table3.fraud_votes)) + "–" + fmt(Math.round(M.table2.fraud_votes)) + "</div><div class='n'>\"fraudulent\" votes in Pennsylvania 2024</div></div>" +
         "<div><div class='k'>Our checks, with precinct history and campaigns</div><div class='v'>" + fmt(Math.round(st.campaign.votes_above)) + "</div><div class='n'>votes for the leader above expectation, in " + fmt(st.campaign.precincts) + " precincts</div></div>" +
         (c0 ? "<div><div class='k'>Simulated election with no fraud at all</div><div class='v'>" + fmt(c0.eforensics.flag) + " <span class='vs2'>vs</span> " + fmt(c0.ours.flag) + "</div><div class='n'>precincts flagged by eforensics vs by our checks (all false alarms)</div></div>" : "") +
-        "</div><p class='small' style='margin-top:10px'><b>H1:</b> supported, but precinct history, not campaign activity, did the explaining. <b>H2:</b> supported: neither method reliably caught small planted fraud. Details on <a href=\"#/pa2024\">Pennsylvania 2024</a>.</p></div>";
+        "</div><p class='small' style='margin-top:10px'><b>H1:</b> partly supported: far fewer questioned votes, but precinct history, not campaign activity, did the explaining. <b>H2:</b> supported: neither method reliably caught small planted fraud.</p><p style='margin:10px 0 0'><a class='more-link' href=\"#/findings\">Read the Final results →</a></p></div>";
     }
     h += "</div>";
 
     h += '<div class="panel"><h2>How to use this site</h2><ol class="howto">' +
-      '<li><b>Start with <a href="#/pa2024">Pennsylvania 2024</a>.</b> Its Summary has the main result. The other sections, in order, cover campaigns and turnout (including the 2020 → 2024 graphs), House races and spending, simulated fraud, the eforensics re-run, and the precinct list with data notes. Use the buttons under the title, or the arrows at the bottom of each section.</li>' +
+      '<li><b>Read <a href="#/findings">Final results</a></b> for every finding on one page, with links to the evidence.</li>' +
+      '<li><b>Go deeper in <a href="#/pa2024">Pennsylvania 2024</a>.</b> Its Summary has the main result. The other sections, in order, cover campaigns and turnout (including the 2020 → 2024 graphs), House races and spending, simulated fraud, the eforensics re-run, and the precinct list with data notes. Use the buttons under the title, or the arrows at the bottom of each section.</li>' +
       '<li><b>Browse any race in <a href="#/results">Results by race</a>.</b> Pick a race in the row of buttons that appears under the menu. <i>Summary</i> shows how many precincts were screened and how many survived every check; click a row to open that precinct. <i>Explore precincts</i> plots every precinct against its peers. <i>Reliability</i> shows how the checks did on simulated elections.</li>' +
       '<li><b>See the two methods side by side in <a href="#/eforensics">eforensics 2020</a>:</b> both run on the same 73,678 census districts in 30 states, plus a simulation with known truth.</li>' +
       '<li><b>Check how anything was done in <a href="#/method">Method &amp; sources</a>,</b> which also lists every data source.</li>' +
-      '<li><b>Short on time?</b> The <a href="slides.html">Slides</a> summarise the project in plain language.</li></ol>' +
+      '<li><b>See our presentation in <a href="slides.html">Slides</a>:</b> the deck we presented in class, on the data sources we examined and our method. It can be downloaded as PowerPoint or PDF.</li></ol>' +
       "<p class='small'>Hover over (or tap) dots and bars for details. The Theme button switches between light and dark.</p></div>";
 
     h += '<div class="panel"><h2>What each page is based on</h2><p class="small">Every page and race is one or more of four kinds of evidence. The same labels appear at the top of each section.</p>' +
@@ -214,6 +309,7 @@
       '<div><span class="tag t-ef">eforensics</span><p>Walter Mebane\'s fraud model, in two forms: <b>his published numbers</b> (Pennsylvania 2024 Summary) and <b>our Python re-implementation</b> (eforensics 2020, the Pennsylvania re-run and simulations). We did not run his R package, so our eforensics numbers are not the same statistics as his.</p></div>' +
       '<div><span class="tag t-sim">Simulated fraud</span><p>Elections we generated, where we know the truth. <b>Reliability</b> (every race) shifts single precincts by 5–30 points to test our checks. <b>Head-to-head</b> tests run both methods on the same fake elections: 180 planted frauds of three kinds in Pennsylvania, and planted fraud on Georgia\'s census districts.</p></div></div>' +
       '<div class="tw"><table class="guide"><tr><th>Where</th><th>What it answers</th><th class="mk">Data only</th><th class="mk">Our checks</th><th class="mk">eforensics</th><th class="mk">Simulated fraud</th></tr>' +
+      row("#/findings", "Final results", "Every finding on one page: the hypotheses, the model, the simulations and the campaign data from our slides.", ["data", "ours", "ef", "sim"]) +
       grp('<a href="#/results">Results by race</a> <span class="small">(pick a race in the row of buttons; each has Summary, Explore and Reliability views)</span>') +
       S.datasets.map((d) => { const info = RACE[d.id] || { what: d.label, t: ["ours"] }; return row("#/race/" + encodeURIComponent(d.id), esc(d.short), esc(info.what), info.t); }).join("") +
       grp('<a href="#/pa2024">Pennsylvania 2024</a> <span class="small">(the main study)</span>') +
@@ -226,6 +322,7 @@
       grp("Other pages") +
       row("#/eforensics", "eforensics 2020", "eforensics and our checks on the same 2020 Senate census districts, plus a simulation with known truth.", ["ours", "ef", "sim"]) +
       '<tr><td><a href="#/method">Method &amp; sources</a></td><td class="wrap-ok">How our checks work, step by step, and full data citations.</td><td colspan="4" class="small">Reference</td></tr>' +
+      '<tr><td><a href="slides.html">Slides</a></td><td class="wrap-ok">Our class presentation: goal, hypothesis and the advertising, FEC, FairVote and precinct-size data we examined.</td><td colspan="4" class="small">Presentation</td></tr>' +
       "</table></div></div>";
 
     h += '<div class="panel"><h2>Words used on this site</h2><dl class="gloss">' +
@@ -640,6 +737,14 @@
       "<h3>Campaign activity and spending</h3><ul class='cite'>" +
       "<li>Federal Election Commission. Bulk data, 2023–2024 cycle: <i>Operating Expenditures</i> (<code>oppexp24</code>), <i>Committee Master</i> (<code>cm24</code>) and <i>All Candidates summary</i> (<code>weball24</code>). <a href=\"https://www.fec.gov/data/browse-data/?tab=bulk-data\">fec.gov bulk data</a>. Used for: campaign-event venues and House campaign spending.</li>" +
       "<li>ZIP-code locations: the open-source <code>zipcodes</code> Python package.</li></ul>" +
+      "<h3>Campaign data from our presentation</h3><p class='small'>Used for the advertising, FairVote and precinct-size findings on <a href=\"#/findings\">Final results</a> and in the <a href=\"slides.html\">Slides</a>; not part of the model.</p><ul class='cite'>" +
+      "<li>AdImpact. 2024. \"In Review: '24 Pennsylvania Saw a Record-Breaking $1.2B in Election Ads\" and \"The Keystone State Set to See $316M in Future Reservations.\" <a href=\"https://adimpact.com/blogs/blog/in-review-24-pennsylvania-saw-a-record-breaking-1-2b-in-election-ads\">adimpact.com</a>. TV ad spending by media market.</li>" +
+      "<li>Wesleyan Media Project. 2024. \"More Than $4.5 Billion in Ad Spending This Cycle\" and the October 31, 2024 interactive advertising map. <a href=\"https://mediaproject.wesleyan.edu/releases-103124/\">mediaproject.wesleyan.edu</a>. Harris and Trump ad airings by media market.</li>" +
+      "<li>FairVote. 2024. \"Presidential Campaign Events in 2024.\" <a href=\"https://fairvote.org/presidential-campaign-events-in-2024/\">fairvote.org</a>. 62 Pennsylvania events, August 23 – November 4, 2024.</li>" +
+      "<li>Pennsylvania Department of State. 2024. <i>Voter Registration Statistics, November 2024 Election</i>. County registration totals used for precinct sizes.</li>" +
+      "<li><i>Philadelphia Inquirer</i>. September 17, 2024. Report of a Harris voter-registration event at the Community College of Philadelphia, used to check an FEC venue record.</li>" +
+      "<li>Votebeat. September 3, 2026. Report on Mebane's July 2026 revision of his Pennsylvania analysis. <a href=\"https://www.votebeat.org/national/2026/09/03/election-truth-alliance-walter-mebane-2024-election-fraud-model/\">votebeat.org</a>.</li>" +
+      "<li>Whyard and Darr. 2025. \"Breaking New Ground: Field Office Strategies in the 2024 Presidential Election.\" <i>Presidential Studies Quarterly</i>. <a href=\"https://doi.org/10.1111/psq.70004\">doi:10.1111/psq.70004</a>. Examined; field-office data requested but not received.</li></ul>" +
       "<h3>eforensics and related work</h3><ul class='cite'>" +
       "<li>Mebane, Walter R., Jr. 2025. \"eforensics Analysis of the 2024 President Election in Pennsylvania.\" Version of June 2, 2025. University of Michigan. Precinct data in that paper: Lilli McGregor and the Election Truth Alliance. Source of every figure labelled \"as published\".</li>" +
       "<li>Ferrari, Diogo, Kevin McAlister, and Walter R. Mebane Jr. 2018. \"Developments in Positive Empirical Models of Election Frauds: Dimensions and Decisions.\" Summer Meeting of the Society for Political Methodology. The eforensics model re-implemented here. <b>The authors' R package was not run for this project</b>, so our eforensics figures are not the same statistics as Mebane's.</li>" +

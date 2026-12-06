@@ -3,466 +3,160 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Precinct Review Slides</title>
-<meta name="description" content="A plain-language slideshow: what the Precinct Review website does, what it found in Pennsylvania's 2024 election, and how to read its results.">
+<title>Project Slides</title>
+<meta name="description" content="The PS 101 final presentation by Ethan Fung and Leo Wylonis: goal, hypothesis, and the campaign-activity data sources examined for Pennsylvania 2024.">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script>try { var t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <style>
-:root {
-  color-scheme: light;
-  --bg: #f6f6f4; --surface: #fcfcfb; --line: #e4e3df; --grid: #ecebe7;
-  --ink: #0b0b0b; --ink2: #52514e; --ink3: #7a7974;
-  --s1: #2a78d6; --flag: #eb6834; --flag-soft: #fdeee7; --s1-soft: #e8f0fb; --navy: #12325c;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #121211; --surface: #1a1a19; --line: #2e2e2c; --grid: #262624;
-    --ink: #f0efec; --ink2: #c3c2b7; --ink3: #8f8e86;
-    --s1: #3987e5; --flag: #d95926; --flag-soft: #2b1d17; --s1-soft: #18222f; --navy: #9cc0ef;
-  }
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #121211; --surface: #1a1a19; --line: #2e2e2c; --grid: #262624;
-  --ink: #f0efec; --ink2: #c3c2b7; --ink3: #8f8e86;
-  --s1: #3987e5; --flag: #d95926; --flag-soft: #2b1d17; --s1-soft: #18222f; --navy: #9cc0ef;
-}
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
-a { color: var(--s1); }
-
-/* top bar */
-.bar { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
-.bar-in { max-width: 1120px; margin: 0 auto; padding: 0 16px; height: 54px; display: flex; align-items: center; gap: 12px; }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); text-decoration: none; margin-right: auto; white-space: nowrap; }
-.btn { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; cursor: pointer; white-space: nowrap; }
-.btn.primary { background: var(--s1); border-color: var(--s1); color: #fff; }
-.intro { max-width: 1100px; margin: 20px auto 16px; padding: 0 16px; color: var(--ink2); font-size: 15px; }
-
-/* slides */
-.deck { max-width: 1132px; margin: 0 auto; padding: 0 16px 40px; }
-.slide { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 0 auto 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-.in { position: absolute; inset: 0; padding: 4.6cqw 5.6cqw 4.2cqw; display: flex; flex-direction: column; gap: 1.6cqw; }
-.eyebrow { font-size: 1.45cqw; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--s1); }
-.slide h1 { font-size: 5cqw; line-height: 1.08; letter-spacing: -0.025em; margin: 0; }
-.slide h2 { font-size: 3.7cqw; line-height: 1.12; letter-spacing: -0.02em; margin: 0; max-width: 84%; }
-.slide p, .slide li { font-size: 2cqw; line-height: 1.45; margin: 0; color: var(--ink2); }
-.slide p b, .slide li b { color: var(--ink); }
-.slide ul { margin: 0; padding-left: 2.2cqw; display: flex; flex-direction: column; gap: .9cqw; }
-.num { position: absolute; right: 2.4cqw; bottom: 1.8cqw; font-size: 1.2cqw; color: var(--ink3); }
-.foot { margin-top: auto; font-size: 1.3cqw !important; color: var(--ink3) !important; }
-.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqw; align-items: start; flex: 1; }
-.cols.c3 { grid-template-columns: 1fr 1fr 1fr; gap: 2cqw; }
-.cols.c4 { grid-template-columns: 1fr 1fr 1fr 1fr; gap: 1.6cqw; }
-.cols.wide-left { grid-template-columns: 1.15fr 1fr; }
-.card { background: var(--bg); border: 1px solid var(--line); border-radius: 1.2cqw; padding: 1.8cqw 2cqw; display: flex; flex-direction: column; gap: .8cqw; }
-.card h3 { font-size: 2.05cqw; margin: 0; color: var(--ink); line-height: 1.2; }
-.card p { font-size: 1.7cqw; }
-.card.blue { background: var(--s1-soft); border-color: transparent; }
-.card.orange { background: var(--flag-soft); border-color: transparent; }
-.icon { width: 4.6cqw; height: 4.6cqw; border-radius: 1cqw; display: grid; place-items: center; background: var(--s1); color: #fff; font-weight: 800; font-size: 2.2cqw; }
-.icon.o { background: var(--flag); }
-.big { font-size: 7.2cqw; font-weight: 800; letter-spacing: -0.035em; line-height: 1; color: var(--ink); }
-.big.o { color: var(--flag); }
-.big.b { color: var(--s1); }
-.cap { font-size: 1.7cqw !important; color: var(--ink2); margin-top: .6cqw !important; }
-.callout { border-left: .5cqw solid var(--s1); background: var(--s1-soft); padding: 1.4cqw 2cqw; border-radius: .6cqw; }
-.callout p { color: var(--ink); }
-.callout.o { border-color: var(--flag); background: var(--flag-soft); }
-
-/* bars */
-.bars { display: flex; flex-direction: column; gap: 1.6cqw; }
-.br { display: grid; grid-template-columns: 30% 1fr 17%; gap: 1.4cqw; align-items: center; }
-.br .l { font-size: 1.75cqw; color: var(--ink); line-height: 1.25; }
-.br .l span { display: block; font-size: 1.35cqw; color: var(--ink3); }
-.br .t { height: 3cqw; background: var(--grid); border-radius: .6cqw; overflow: hidden; }
-.br .t i { display: block; height: 100%; background: var(--s1); border-radius: .6cqw; min-width: .5cqw; }
-.br .t i.o { background: var(--flag); }
-.br .t i.g { background: var(--ink3); }
-.br .v { font-size: 2.1cqw; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
-
-/* funnel */
-.funnel { display: flex; flex-direction: column; gap: 1.3cqw; }
-.fs { display: grid; grid-template-columns: 1fr 9cqw; column-gap: 1cqw; row-gap: .4cqw; align-items: center; }
-.fs .lab { grid-column: 1 / -1; font-size: 1.55cqw; font-weight: 600; color: var(--ink); }
-.fs .tr { height: 2.4cqw; background: var(--grid); border-radius: .6cqw; overflow: hidden; }
-.fs .t { height: 100%; border-radius: .6cqw; background: var(--s1); }
-.fs .t.o { background: var(--flag); }
-.fs .v { font-size: 2.6cqw; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
-.in.mid { justify-content: center; }
-
-table.t { border-collapse: collapse; width: 100%; font-size: 1.65cqw; }
-table.t th { text-align: left; font-weight: 600; color: var(--ink3); font-size: 1.35cqw; padding: .7cqw .8cqw; border-bottom: 1px solid var(--line); }
-table.t td { padding: .8cqw .8cqw; border-bottom: 1px solid var(--line); color: var(--ink); }
-table.t td.n, table.t th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-table.t td b.o { color: var(--flag); }
-table.t td b.b { color: var(--s1); }
-
-svg text { fill: var(--ink3); }
-
-/* present mode: one slide at a time, scaled to the window */
-body.present { overflow: hidden; background: #000; }
-body.present .bar, body.present .intro { display: none; }
-body.present .deck { max-width: none; padding: 0; }
-body.present .slide { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; width: min(100vw, calc(100vh * 16 / 9)); border-radius: 0; border: 0; }
-body.present .slide.cur { display: block; }
-.hint { display: none; position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); color: #bbb; font-size: 13px; z-index: 9; }
-body.present .hint { display: block; }
-
-/* phones: let slides grow to fit their text */
-@media (max-width: 680px) {
-  .bar-in { gap: 8px; }
-  .btn { padding: 6px 9px; font-size: 13px; }
-  .btn.present-btn { display: none; }
-  .slide { aspect-ratio: auto; }
-  .in { position: static; padding: 22px 18px 34px; gap: 12px; }
-  .eyebrow { font-size: 11px; }
-  .slide h1 { font-size: 27px; }
-  .slide h2 { font-size: 21px; max-width: none; }
-  .slide p, .slide li { font-size: 15px; }
-  .slide ul { padding-left: 18px; gap: 6px; }
-  .cols, .cols.c3, .cols.c4, .cols.wide-left { grid-template-columns: 1fr; gap: 12px; }
-  .card { padding: 12px 14px; border-radius: 10px; gap: 6px; }
-  .card h3 { font-size: 16px; }
-  .card p { font-size: 14px; }
-  .icon { width: 30px; height: 30px; font-size: 15px; border-radius: 8px; }
-  .big { font-size: 40px; }
-  .cap { font-size: 14px !important; }
-  .callout { padding: 10px 12px; border-left-width: 4px; }
-  .br { grid-template-columns: 1fr 70px; }
-  .br .l { grid-column: 1 / -1; font-size: 14px; }
-  .br .l span { font-size: 12px; }
-  .br .t { height: 16px; }
-  .br .v { font-size: 15px; }
-  .bars { gap: 10px; }
-  .fs { grid-template-columns: 1fr 54px; }
-  .fs .lab { font-size: 13px; }
-  .fs .tr { height: 14px; }
-  .fs .v { font-size: 17px; }
-  .funnel { gap: 7px; }
-  table.t { font-size: 13px; }
-  table.t th { font-size: 11px; padding: 5px; }
-  table.t td { padding: 6px 5px; }
-  .num { font-size: 11px; right: 14px; bottom: 10px; }
-  .foot { font-size: 12px !important; }
-  .dots svg { max-height: 150px; }
-}
-
-/* PDF / print: one slide per 16:9 page, light colours */
-@page { size: 13.333in 7.5in; margin: 0; }
-@media print {
-  :root, :root[data-theme="dark"] {
-    color-scheme: light;
-    --bg: #f6f6f4; --surface: #fcfcfb; --line: #e4e3df; --grid: #ecebe7;
-    --ink: #0b0b0b; --ink2: #52514e; --ink3: #7a7974;
-    --s1: #2a78d6; --flag: #eb6834; --flag-soft: #fdeee7; --s1-soft: #e8f0fb; --navy: #12325c;
-  }
-  body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .bar, .intro, .hint { display: none !important; }
-  .deck { max-width: none; padding: 0; }
-  .slide { width: 13.333in; height: 7.5in; aspect-ratio: auto; margin: 0; border: 0; border-radius: 0; break-after: page; page-break-after: always; }
-}
+  .sl-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+  .sl-btn { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+  .sl-btn:hover { border-color: var(--s1); }
+  .sl-btn .sz { color: var(--ink3); font-size: 12.5px; }
+  .stage { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; }
+  .stage img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .nav-btn { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); background: rgba(255,255,255,.92); color: #111; font-size: 20px; line-height: 1; cursor: pointer; display: grid; place-items: center; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .nav-btn:disabled { opacity: .3; cursor: default; }
+  .nav-btn.prev { left: 10px; } .nav-btn.next { right: 10px; }
+  .stage:fullscreen { border: 0; border-radius: 0; background: #000; aspect-ratio: auto; }
+  .stage:fullscreen img { width: 100vw; height: 100vh; }
+  .sl-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 10px 2px 8px; }
+  .sl-meta b { font-size: 15px; }
+  .sl-meta span { color: var(--ink3); font-size: 13.5px; white-space: nowrap; }
+  .strip { display: flex; align-items: flex-start; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x proximity; }
+  .strip button { flex: none; width: 120px; padding: 0; border: 2px solid transparent; border-radius: 7px; background: none; cursor: pointer; scroll-snap-align: center; position: relative; }
+  .strip button img { display: block; width: 116px; height: 65px; object-fit: contain; border-radius: 5px; border: 1px solid var(--line); background: #fff; }
+  .strip button span { position: absolute; left: 4px; top: 4px; font-size: 10.5px; font-weight: 700; background: rgba(0,0,0,.6); color: #fff; border-radius: 4px; padding: 0 4px; }
+  .strip button[aria-current="true"] { border-color: var(--s1); }
+  .sl-text ul { margin: 6px 0 0; padding-left: 20px; color: var(--ink2); font-size: 14.5px; }
+  .sl-text li { margin: 4px 0; }
+  .sl-text li.l1 { margin-left: 18px; font-size: 14px; }
+  .sl-text li.l2 { margin-left: 36px; font-size: 13.5px; }
+  .sl-links { margin: 10px 0 0; padding-left: 20px; font-size: 13.5px; }
+  .sl-links li { margin: 4px 0; overflow-wrap: anywhere; }
+  .kbd { font-size: 12.5px; color: var(--ink3); }
+  @media (max-width: 640px) { .nav-btn { width: 36px; height: 36px; font-size: 17px; } .strip button { width: 96px; } .strip button img { width: 92px; height: 52px; } }
 </style>
 </head>
 <body>
-<header class="bar">
-  <div class="bar-in">
-    <a class="brand" href="index.html"><img src="favicon.svg" width="22" height="22" alt="">Precinct Review</a>
-    <a class="btn" href="index.html">Website</a>
-    <button class="btn present-btn" id="present" type="button">Present</button>
-    <a class="btn primary" href="slides/precinct-review-slides.pdf" download>Download PDF</a>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="index.html#/start"><img class="logo" src="favicon.svg" width="22" height="22" alt="">Precinct Review</a>
+    <nav id="nav" aria-label="Sections">
+      <a href="index.html#/start">Start here</a>
+      <a href="index.html#/findings">Final results</a>
+      <a href="index.html#/results">Results by race</a>
+      <a href="index.html#/pa2024">Pennsylvania 2024</a>
+      <a href="index.html#/eforensics">eforensics 2020</a>
+      <a href="index.html#/method">Method &amp; sources</a>
+      <a href="slides.html" class="on" aria-current="page">Slides</a>
+    </nav>
+    <button id="theme" class="ghost" aria-label="Toggle light or dark theme">Theme</button>
   </div>
 </header>
-<p class="intro">A plain-language tour of this website: what it does, what it found in Pennsylvania's 2024 election, and how to read its results. No statistics background needed. Press <b>Present</b> to show one slide at a time (arrow keys to move, Esc to leave).</p>
 
-<main class="deck">
+<main class="wrap">
+  <h1>Final presentation</h1>
+  <p class="muted">The slides we presented in PS 101 (23 slides). They cover our goal and hypothesis and the data sources we examined: TV advertising, FEC spending records, FairVote's campaign events and precinct sizes. The model's results are summarised in <a href="index.html#/findings">Final results</a>.</p>
 
-<!-- 1 -->
-<section class="slide" aria-label="Slide 1">
-  <div class="in" style="justify-content:center;gap:2.4cqw">
-    <img src="favicon.svg" alt="" style="width:8cqw;height:8cqw">
-    <div class="eyebrow">Precinct Review · a PS 101 class project</div>
-    <h1>Checking election results,<br>one neighbourhood at a time</h1>
-    <p style="max-width:70%">What this website does, what it found in Pennsylvania's 2024 election, and how to read its results.</p>
+  <div class="sl-tools">
+    <button class="sl-btn" id="fs" type="button">Full screen</button>
+    <a class="sl-btn" href="slides/PS_101_Final_Project_Slides.pptx" download>Download PowerPoint <span class="sz">(.pptx, 3.1 MB)</span></a>
+    <a class="sl-btn" href="slides/PS_101_Final_Project_Slides.pdf" download>Download PDF <span class="sz">(1.8 MB)</span></a>
   </div>
-  <div class="num">1</div>
-</section>
 
-<!-- 2 -->
-<section class="slide" aria-label="Slide 2">
-  <div class="in">
-    <div class="eyebrow">The problem</div>
-    <h2>Some tools see "fraud" almost everywhere</h2>
-    <div class="cols wide-left">
-      <div style="display:flex;flex-direction:column;gap:1.4cqw">
-        <p>After a close election, many people wonder whether the count can be trusted.</p>
-        <p>One statistical tool, called <b>eforensics</b>, estimated that about <b>210,000 to 225,000</b> of Pennsylvania's 2024 presidential votes were "fraudulent".</p>
-        <p>Its own author, Professor Walter Mebane, said most of these are probably <b>ordinary voter behaviour</b>, not cheating. But a number that big can scare people anyway.</p>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:2cqw">
-        <div class="card orange"><div class="big o">210,000+</div><p class="cap">votes labelled "fraudulent" by eforensics (Mebane 2025)</p></div>
-        <div class="card"><div class="big">120,266</div><p class="cap">Trump's winning margin in Pennsylvania</p></div>
-      </div>
-    </div>
+  <noscript><p>The slide viewer needs JavaScript. You can <a href="slides/PS_101_Final_Project_Slides.pdf">open the slides as a PDF</a> instead.</p></noscript>
+
+  <div class="stage" id="stage">
+    <img id="slideimg" src="slides/img/slide-01.jpg" alt="Slide 1" width="1600" height="900">
+    <button class="nav-btn prev" id="prev" type="button" aria-label="Previous slide">‹</button>
+    <button class="nav-btn next" id="next" type="button" aria-label="Next slide">›</button>
   </div>
-  <div class="num">2</div>
-</section>
+  <div class="sl-meta"><b id="sltitle">Can we flag election anomalies without crying fraud?</b><span id="slcount">1 / 23</span></div>
+  <div class="strip" id="strip" aria-label="All slides"></div>
+  <p class="kbd">Keyboard: ← → to move, F for full screen. On a phone, swipe the slide.</p>
 
-<!-- 3 -->
-<section class="slide" aria-label="Slide 3">
-  <div class="in mid">
-    <div class="eyebrow">Our question</div>
-    <h2>Can we point to the few places worth a second look, without crying wolf?</h2>
-    <div class="cols">
-      <div class="card blue"><div class="icon">?</div><h3>What we expected</h3><p>If we account for the ordinary reasons places differ, such as their history and where campaigns worked hardest, far fewer precincts will look suspicious.</p></div>
-      <div class="card"><div class="icon o">!</div><h3>What we also expected</h3><p>Real fraud would still be hard to prove from vote counts alone. A flag can only say "look here", never "fraud happened".</p></div>
-    </div>
-  </div>
-  <div class="num">3</div>
-</section>
-
-<!-- 4 -->
-<section class="slide" aria-label="Slide 4">
-  <div class="in">
-    <div class="eyebrow">The basics</div>
-    <h2>A precinct is a small voting area</h2>
-    <div class="cols">
-      <div style="display:flex;flex-direction:column;gap:1.4cqw">
-        <p>A precinct is a neighbourhood or small town where people vote at the same place. Pennsylvania has about <b>9,150</b> of them.</p>
-        <p>After an election, every precinct reports <b>how many people voted</b> and <b>for whom</b>. The state also reports how many people are <b>registered to vote</b> there.</p>
-      </div>
-      <div class="card"><h3>Where our numbers come from</h3><p>Only official, public files:</p>
-        <ul><li>Pennsylvania Department of State</li><li>MIT Election Data and Science Lab</li><li>U.S. Census Bureau and the ALARM Project</li><li>Federal Election Commission (campaign spending)</li></ul></div>
-    </div>
-  </div>
-  <div class="num">4</div>
-</section>
-
-<!-- 5 -->
-<section class="slide" aria-label="Slide 5">
-  <div class="in">
-    <div class="eyebrow">The main idea</div>
-    <h2>Compare each precinct with similar precincts nearby</h2>
-    <div class="cols wide-left">
-      <div style="display:flex;flex-direction:column;gap:1.4cqw">
-        <p>Think of a teacher who notices one test score far from the rest of the class. That score isn't proof of cheating, but it's worth a look.</p>
-        <p>We do the same with votes. Each precinct is compared with precincts in the <b>same county</b> and the <b>same race</b>. It is called "unusual" only when it stands <b>far</b> apart from them.</p>
-      </div>
-      <div class="dots" aria-label="Picture: many blue dots close together and one orange dot far away">
-        <svg viewBox="0 0 400 230" width="100%">
-          <line x1="20" y1="190" x2="380" y2="190" stroke="var(--line)" stroke-width="2"/>
-          <g fill="var(--s1)" fill-opacity=".75">
-            <circle cx="120" cy="170" r="9"/><circle cx="140" cy="150" r="9"/><circle cx="150" cy="172" r="9"/><circle cx="165" cy="130" r="9"/>
-            <circle cx="170" cy="155" r="9"/><circle cx="180" cy="175" r="9"/><circle cx="188" cy="112" r="9"/><circle cx="195" cy="140" r="9"/>
-            <circle cx="205" cy="165" r="9"/><circle cx="212" cy="125" r="9"/><circle cx="220" cy="150" r="9"/><circle cx="230" cy="172" r="9"/>
-            <circle cx="238" cy="135" r="9"/><circle cx="250" cy="160" r="9"/><circle cx="262" cy="176" r="9"/><circle cx="272" cy="148" r="9"/>
-          </g>
-          <circle cx="352" cy="172" r="11" fill="var(--flag)"/>
-          <text x="196" y="214" text-anchor="middle" style="font-size:14px">similar precincts</text>
-          <text x="352" y="214" text-anchor="middle" style="font-size:14px;fill:var(--flag);font-weight:700">unusual</text>
-        </svg>
-      </div>
-    </div>
-  </div>
-  <div class="num">5</div>
-</section>
-
-<!-- 6 -->
-<section class="slide" aria-label="Slide 6">
-  <div class="in mid">
-    <div class="eyebrow">What we look at</div>
-    <h2>Four simple questions about each precinct</h2>
-    <div class="cols c4">
-      <div class="card"><div class="icon">1</div><h3>Who won it?</h3><p>The share of votes for each party.</p></div>
-      <div class="card"><div class="icon">2</div><h3>How many voted?</h3><p>Turnout: votes ÷ registered voters.</p></div>
-      <div class="card"><div class="icon">3</div><h3>Another race</h3><p>Did the same voters behave similarly in another race on the same ballot (for example President and Senate)?</p></div>
-      <div class="card"><div class="icon">4</div><h3>Skipped races, voting method</h3><p>Ballots that skipped a race, and early or mail voting, where the files report them.</p></div>
-    </div>
-  </div>
-  <div class="num">6</div>
-</section>
-
-<!-- 7 -->
-<section class="slide" aria-label="Slide 7">
-  <div class="in">
-    <div class="eyebrow">Before calling anything unusual</div>
-    <h2>Rule out the everyday explanations first</h2>
-    <div class="cols">
-      <ul>
-        <li><b>Luck.</b> With 9,000 precincts, a few will look odd by pure chance.</li>
-        <li><b>Normal variety.</b> Real places differ more than a textbook says.</li>
-        <li><b>Neighbours.</b> If many nearby precincts look the same, it's a local trend.</li>
-        <li><b>Same voters, another race.</b> If the pattern repeats in another race, it's the voters.</li>
-        <li><b>History.</b> It looked like this in 2020 too, or its residents explain it.</li>
-        <li><b>Campaigns.</b> Rallies or spending nearby.</li>
-      </ul>
-      <div>
-        <p style="font-size:1.6cqw;margin-bottom:1.2cqw"><b>Pennsylvania 2024, President</b></p>
-        <div class="funnel">
-          <div class="fs"><div class="lab">Precincts checked</div><div class="tr"><div class="t" style="width:100%"></div></div><div class="v">9,153</div></div>
-          <div class="fs"><div class="lab">Looked unusual at first</div><div class="tr"><div class="t" style="width:46%"></div></div><div class="v">52</div></div>
-          <div class="fs"><div class="lab">After the standard checks</div><div class="tr"><div class="t" style="width:28%"></div></div><div class="v">11</div></div>
-          <div class="fs"><div class="lab">After history and campaigns</div><div class="tr"><div class="t o" style="width:22%"></div></div><div class="v">7</div></div>
-        </div>
-        <p class="cap" style="margin-top:1.2cqw">Bars are not to scale.</p>
-      </div>
-    </div>
-  </div>
-  <div class="num">7</div>
-</section>
-
-<!-- 8 -->
-<section class="slide" aria-label="Slide 8">
-  <div class="in">
-    <div class="eyebrow">Results · Pennsylvania 2024, President</div>
-    <h2>Far fewer votes called into question</h2>
-    <div class="bars" style="margin-top:1cqw">
-      <div class="br"><div class="l">eforensics<span>Mebane's published estimate</span></div><div class="t"><i class="o" style="width:100%"></i></div><div class="v">225,440</div></div>
-      <div class="br"><div class="l">Trump's winning margin<span>for scale</span></div><div class="t"><i class="g" style="width:53%"></i></div><div class="v">120,266</div></div>
-      <div class="br"><div class="l">Our checks<span>votes above what we'd expect, in 7 precincts</span></div><div class="t"><i style="width:0.4%"></i></div><div class="v">153</div></div>
-    </div>
-    <div class="callout" style="margin-top:auto"><p>The two numbers measure slightly different things: eforensics estimates fraud in every precinct, while we count only precincts that stand out and can't be explained. But the gap, roughly 225,000 against 153, is the point: <b>once ordinary differences between places are allowed for, almost nothing looks suspicious.</b></p></div>
-  </div>
-  <div class="num">8</div>
-</section>
-
-<!-- 9 -->
-<section class="slide" aria-label="Slide 9">
-  <div class="in mid">
-    <div class="eyebrow">Looking closer</div>
-    <h2>What the precincts left on the list look like</h2>
-    <div class="cols">
-      <div class="card blue"><h3>Mostly low turnout in college towns and small boroughs</h3><p>Students often register at school, then move away or vote elsewhere, so their precinct looks like it had very low turnout. Gettysburg, Indiana and Meadville are examples.</p></div>
-      <div class="card orange"><h3>One probable paperwork error</h3><p>Two neighbouring precincts in Milford (Pike County) look as if their numbers were swapped in one race. That's something to check in the county's records, not evidence about voters.</p></div>
-    </div>
-    <div class="callout"><p>Every precinct on the list is a <b>lead</b>: something for officials to compare with the county's official count. None is a finding of fraud.</p></div>
-  </div>
-  <div class="num">9</div>
-</section>
-
-<!-- 10 -->
-<section class="slide" aria-label="Slide 10">
-  <div class="in">
-    <div class="eyebrow">Testing with pretend elections</div>
-    <h2>When we know the truth, which method gets it right?</h2>
-    <p>Nobody knows the true amount of fraud in a real election. So we built pretend elections on Pennsylvania's real precincts, where <b>we</b> decide what happened, and ran both methods.</p>
-    <table class="t">
-      <tr><th>Pretend election</th><th class="n">eforensics flagged</th><th class="n">Our checks flagged</th></tr>
-      <tr><td>No fraud, no campaign effects</td><td class="n"><b class="o">4,391</b> precincts</td><td class="n"><b class="b">1</b></td></tr>
-      <tr><td>No fraud, strong campaign effects</td><td class="n"><b class="o">4,482</b> precincts</td><td class="n"><b class="b">2</b></td></tr>
-      <tr><td>180 precincts with planted fraud: <b>caught</b></td><td class="n">112 of 180</td><td class="n">20 of 180</td></tr>
-      <tr><td>&hellip; and clean precincts <b>wrongly flagged</b></td><td class="n"><b class="o">4,493</b></td><td class="n"><b class="b">3</b></td></tr>
-    </table>
-    <p class="foot">Each pretend election has 8,607 precincts. Planted fraud: added ballots, switched votes or thrown-away ballots, in 5%, 10% or 20% of a precinct's voters, 20 precincts each. eforensics here is our own Python version of the model.</p>
-  </div>
-  <div class="num">10</div>
-</section>
-
-<!-- 11 -->
-<section class="slide" aria-label="Slide 11">
-  <div class="in mid">
-    <div class="eyebrow">What the pretend elections teach</div>
-    <h2>One method raised the alarm everywhere; the other stayed calm but missed small fraud</h2>
-    <div class="cols">
-      <div class="card orange"><h3>eforensics</h3><p>With no fraud at all, it flagged about half of all precincts (4,391 of 8,607) and claimed about 1.1 million &quot;fraudulent&quot; votes. With planted fraud it flagged 112 of the 180 cheating precincts, but flagging half the precincts at random would have caught about 96.</p></div>
-      <div class="card blue"><h3>Our checks</h3><p>With no fraud, it flagged only 1 or 2 precincts, even with strong campaigns. It caught 12 of the 20 biggest ballot-stuffing cases, but only 20 of all 180 planted frauds: small changes in one precinct look like ordinary variety.</p></div>
-    </div>
-    <div class="callout"><p>Allowing for normal differences between places removes almost all false alarms, as we hoped. But no method could reliably spot small fraud from vote counts alone, so a flag is a lead to check, never proof.</p></div>
-  </div>
-  <div class="num">11</div>
-</section>
-
-<!-- 12 -->
-<section class="slide" aria-label="Slide 12">
-  <div class="in mid">
-    <div class="eyebrow">Campaigns and money</div>
-    <h2>A place's own past explained far more than campaigning</h2>
-    <div class="cols c3">
-      <div class="card"><h3>Rallies</h3><p>Campaign events near a precinct changed turnout and vote share by less than one percentage point, and explained none of the flagged precincts.</p></div>
-      <div class="card"><h3>Spending</h3><p>In Pennsylvania's 16 contested U.S. House races, outspending the opponent showed no clear gain. Being the incumbent seemed to matter more (about 2 points), but 16 races are too few to be sure.</p></div>
-      <div class="card blue"><h3>History</h3><p>How a precinct voted and turned out in 2020, who lives there and party registration explained most of what first looked odd.</p></div>
-    </div>
-    <p class="foot">Campaign data here are only rented event venues and total spending (Federal Election Commission). Door-knocking, offices and ads could not be measured.</p>
-  </div>
-  <div class="num">12</div>
-</section>
-
-<!-- 13 -->
-<section class="slide" aria-label="Slide 13">
-  <div class="in mid">
-    <div class="eyebrow">How to use the results</div>
-    <h2>How to read a flag on this website</h2>
-    <div class="cols c3">
-      <div class="card blue"><div class="icon">✓</div><h3>A flag means "look here"</h3><p>Compare the precinct with the county's official count and records. Look for an everyday reason first.</p></div>
-      <div class="card orange"><div class="icon o">✕</div><h3>A flag does not mean fraud</h3><p>Most flags have ordinary explanations: students, nursing homes, redrawn lines, typing errors.</p></div>
-      <div class="card"><div class="icon" style="background:var(--ink3)">–</div><h3>No flag doesn't prove all is well</h3><p>Small changes in a single precinct are hard to see in any vote count. Audits and recounts check that.</p></div>
-    </div>
-    <p>Useful for <b>journalists</b> checking a rumour, <b>election officials</b> choosing where to double-check, <b>researchers</b>, and <b>anyone curious</b> about their own area.</p>
-  </div>
-  <div class="num">13</div>
-</section>
-
-<!-- 14 -->
-<section class="slide" aria-label="Slide 14">
-  <div class="in">
-    <div class="eyebrow">Honest limits</div>
-    <h2>What this project cannot tell you</h2>
-    <ul>
-      <li><b>Whether fraud happened.</b> Numbers can point to places; only official records and audits can confirm anything.</li>
-      <li><b>Small cheating in one place.</b> Changes of a few percent in a single precinct usually stay hidden.</li>
-      <li><b>Not Mebane's exact statistics.</b> Our eforensics numbers come from our own Python version of his model. We did not run his original R software, so we compare with his <b>published</b> figures instead.</li>
-      <li><b>All campaign activity.</b> We could measure rallies and spending, not canvassing or advertising.</li>
-      <li><b>Pretend elections follow our assumptions.</b> Real elections can differ.</li>
-    </ul>
-  </div>
-  <div class="num">14</div>
-</section>
-
-<!-- 15 -->
-<section class="slide" aria-label="Slide 15">
-  <div class="in" style="justify-content:center;gap:2.2cqw">
-    <div class="eyebrow">The bottom line</div>
-    <h1 style="font-size:4.4cqw;max-width:88%">Most of what looks strange in election numbers has an ordinary explanation.</h1>
-    <p style="max-width:80%">A careful tool narrows attention to a handful of places worth checking, and leaves the final word to official records and audits.</p>
-    <p class="foot" style="margin-top:3cqw">Sources: Pennsylvania Department of State (2024 precinct returns and registration); MIT Election Data and Science Lab; ALARM Project and VEST; U.S. Census Bureau; Federal Election Commission; W. R. Mebane Jr., "eforensics Analysis of the 2024 President Election in Pennsylvania" (2025). Full citations are on the website.</p>
-  </div>
-  <div class="num">15</div>
-</section>
-
+  <div class="panel sl-text" id="sltext" aria-live="polite"></div>
 </main>
-<div class="hint">← → to move · Esc to leave</div>
+
+<footer class="wrap foot">
+  <p>Ethan Fung and Leo Wylonis · Political Science 101: Midterm Elections, California Institute of Technology. Full data citations: <a href="index.html#/method/sources">Method &amp; sources</a>.</p>
+</footer>
 
 <script>
 (function () {
-  try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
-  const slides = [...document.querySelectorAll(".slide")];
-  let cur = 0;
-  const show = (i) => { cur = Math.max(0, Math.min(slides.length - 1, i)); slides.forEach((s, k) => s.classList.toggle("cur", k === cur)); };
-  const start = () => {
-    const y = window.scrollY + 80;
-    cur = Math.max(0, slides.findIndex((s) => s.offsetTop + s.offsetHeight > y));
-    document.body.classList.add("present"); show(cur);
-    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
-  };
-  const stop = () => {
-    document.body.classList.remove("present"); slides.forEach((s) => s.classList.remove("cur"));
-    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
-    slides[cur].scrollIntoView({ block: "center" });
-  };
-  document.getElementById("present").onclick = start;
-  document.addEventListener("keydown", (e) => {
-    if (!document.body.classList.contains("present")) return;
-    if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key)) { e.preventDefault(); show(cur + 1); }
-    else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); show(cur - 1); }
-    else if (e.key === "Escape") stop();
+  "use strict";
+  var root = document.documentElement;
+  document.getElementById("theme").addEventListener("click", function () {
+    var dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("theme", root.dataset.theme); } catch (e) {}
   });
-  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && document.body.classList.contains("present")) stop(); });
-  document.addEventListener("click", (e) => {
-    if (!document.body.classList.contains("present") || e.target.closest("a,button")) return;
-    show(cur + (e.clientX > window.innerWidth / 3 ? 1 : -1));
+
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+  var img = document.getElementById("slideimg"), stage = document.getElementById("stage"), strip = document.getElementById("strip");
+  var S = [], cur = 1;
+
+  function show(n, push) {
+    if (!S.length) return;
+    cur = Math.max(1, Math.min(S.length, n));
+    var s = S[cur - 1];
+    img.src = "slides/img/slide-" + pad(cur) + ".jpg";
+    img.alt = "Slide " + cur + ": " + s.title;
+    document.getElementById("sltitle").textContent = s.title;
+    document.getElementById("slcount").textContent = cur + " / " + S.length;
+    document.getElementById("prev").disabled = cur === 1;
+    document.getElementById("next").disabled = cur === S.length;
+    Array.prototype.forEach.call(strip.children, function (b, i) { b.setAttribute("aria-current", String(i + 1 === cur)); });
+    var tb = strip.children[cur - 1];
+    if (tb) strip.scrollTo({ left: tb.offsetLeft - strip.clientWidth / 2 + tb.clientWidth / 2, behavior: "smooth" });
+    var h = "<h2>Slide " + cur + " text</h2>";
+    if (s.lines.length) h += "<ul>" + s.lines.map(function (l) { return '<li class="l' + Math.min(l.l, 2) + '">' + esc(l.t) + "</li>"; }).join("") + "</ul>";
+    else h += "<p class='muted'>This slide is a chart; see the image above.</p>";
+    if (s.links.length) h += "<h3>Links on this slide</h3><ul class='sl-links'>" + s.links.map(function (l) { return '<li><a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.text) + "</a></li>"; }).join("") + "</ul>";
+    document.getElementById("sltext").innerHTML = h;
+    [cur - 1, cur + 1].forEach(function (k) { if (k >= 1 && k <= S.length) { var p = new Image(); p.src = "slides/img/slide-" + pad(k) + ".jpg"; } });
+    if (push !== false) { try { history.replaceState(null, "", "#" + cur); } catch (e) {} }
+  }
+
+  fetch("slides/slides.json").then(function (r) { return r.json(); }).then(function (d) {
+    S = d.slides;
+    strip.innerHTML = S.map(function (s) { return '<button type="button" aria-label="Slide ' + s.n + ": " + esc(s.title) + '"><img src="slides/thumb/slide-' + pad(s.n) + '.jpg" alt="" loading="lazy" width="320" height="180"><span>' + s.n + "</span></button>"; }).join("");
+    Array.prototype.forEach.call(strip.children, function (b, i) { b.addEventListener("click", function () { show(i + 1); }); });
+    var n = parseInt(location.hash.slice(1), 10);
+    show(n >= 1 ? n : 1, false);
+  }).catch(function () {
+    document.getElementById("sltext").innerHTML = "<p>Could not load the slide list. <a href='slides/PS_101_Final_Project_Slides.pdf'>Open the PDF</a>.</p>";
+  });
+
+  document.getElementById("prev").addEventListener("click", function () { show(cur - 1); });
+  document.getElementById("next").addEventListener("click", function () { show(cur + 1); });
+  document.getElementById("fs").addEventListener("click", function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (stage.requestFullscreen) stage.requestFullscreen();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.target.closest && e.target.closest("input, textarea")) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown" || (e.key === " " && document.fullscreenElement)) { e.preventDefault(); show(cur + 1); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(cur - 1); }
+    else if (e.key === "Home") show(1);
+    else if (e.key === "End") show(S.length);
+    else if (e.key === "f" || e.key === "F") document.getElementById("fs").click();
+  });
+  var x0 = null;
+  stage.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+  stage.addEventListener("touchend", function (e) {
+    if (x0 == null) return;
+    var dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 40) show(cur + (dx < 0 ? 1 : -1));
+  });
+  stage.addEventListener("click", function (e) {
+    if (e.target.closest("button")) return;
+    var r = stage.getBoundingClientRect();
+    show(cur + (e.clientX - r.left > r.width / 2 ? 1 : -1));
   });
 })();
 </script>
